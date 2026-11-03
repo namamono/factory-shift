@@ -1,0 +1,15 @@
+# Godot 4 が生成する一時ファイル
+.godot/
+.import/
+*.import.tmp
+
+# ビルド出力
+build/
+
+# Claude Code のローカル設定
+.claude/settings.local.json
+
+# OS / エディタ
+Thumbs.db
+.DS_Store
+*.swp

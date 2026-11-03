@@ -1,0 +1,37 @@
+keys,en,ja
+UI_TITLE,Shift Change,シフト交代
+UI_START,Start,開始
+UI_SEED,Seed,シード
+UI_SEED_HINT,Leave empty for random,空欄でランダム
+UI_LANGUAGE,Language,言語
+UI_HOW_TO_PLAY,How to play,遊び方
+UI_FRONT_STAGE,Front stage (rough lathe),前工程(荒削り)
+UI_BACK_STAGE,Back stage (fine finish),後工程(仕上げ)
+UI_SHIFT_CHANGE,SHIFT CHANGE,シフト交代
+UI_SHIFT_CHANGE_CONFIRM,Switch to the back stage? You cannot come back.,後工程に交代しますか? 前工程には戻れません。
+UI_SHIFT_CHANGE_EMPTY,Your stock is empty. Switch anyway?,在庫が 0 です。それでも交代しますか?
+UI_DONE,Done,完成
+UI_PASS,Pass,パス
+UI_OK,OK,OK
+UI_LOCKED,Locked,操作不能
+UI_TIME,Time,残り時間
+UI_SCORE,Score,スコア
+UI_MADE,Made,作った数
+UI_NEXT,Next,次の素材
+UI_INVENTORY,Stock,在庫
+UI_WORKBENCH,Workbench,作業台
+UI_INSPECTION,Inspection,検品
+UI_TOL_LOOSE,Loose,緩い
+UI_TOL_MEDIUM,Medium,中
+UI_TOL_TIGHT,Tight,厳しい
+UI_PASSED,PASS,合格
+UI_FAILED,FAIL,不合格
+UI_TOO_THICK,Too thick,太すぎ
+UI_TOO_THIN,Too thin,細すぎ
+UI_RESULT,Result,結果
+UI_BEST,Best,ベスト
+UI_NEW_BEST,New best!,ベスト更新!
+UI_RETRY,Retry,もう一度
+UI_RETRY_SAME_SEED,Retry (same seed),もう一度(同じシード)
+UI_BACK_TO_TITLE,Title,タイトルへ
+UI_TIME_UP,Time's up,時間切れ
