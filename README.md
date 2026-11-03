@@ -68,7 +68,10 @@ docs/DESIGN.md         設計書
 ```gdscript
 var part := generator.take_next()       # PartGenerator から受け取る
 part.radii                              # サンプルごとの半径(PackedFloat32Array)
-part.radius_at(x)                       # x の位置の半径
+part.target                             # サンプルごとの目標半径(ゲージの形)。円筒 / 段 / テーパー
+part.shape_kind, part.shape_name()      # Part.Shape の種類と英語名(翻訳キー UI_SHAPE_*)
+part.radius_at(x), part.target_at(x)    # x の位置の半径と目標
+part.lower_limit(i)                     # サンプル i の帯の下限(目標 - 公差)
 part.cut_to(i, r)                       # サンプル i を半径 r まで削る(太くはならない)
 part.cut_range(x0, x1, r)               # 範囲を r まで削る
 part.cut_at(x, params.cut_half_width, params.cut_step)        # 後工程の削り 1 打(幅内を平らに)
@@ -78,6 +81,7 @@ part.sample_state(i)                    # +1 太すぎ(赤) / -1 細すぎ(青) 
 part.is_pass()                          # 検品の合否
 part.score, part.tol_class, part.hole_radius, part.tolerance, part.id, part.bar_length
 ```
+`hole_radius` は目標の最大値（ゲージの一番広い所）で、判定には使わない。判定は `target` とサンプルごとに比べる。
 
 ### PartGenerator（`scripts/part_generator.gd`）
 ```gdscript
@@ -86,7 +90,7 @@ generator.seed_value          # 結果画面に表示するシード
 generator.peek_next()         # 次に流れてくる部品(公差が事前に見える)
 generator.take_next()         # 取り出す
 ```
-袋方式（緩 2・中 2・厳 1 をシャッフルして使い切る）と穴の半径はシードから決まる。同じシードなら同じ列になる。
+袋方式（緩 2・中 2・厳 1 をシャッフルして使い切る）、目標の形（`shape_weights` で円筒 / 1 段 / 2 段 / テーパーの出やすさ）、半径はシードから決まる。同じシードなら同じ列になる。段差の高さは `feature_height_min`〜`max`、段と段の間は `min_segment_length` 以上。`build_target(shape)` で形だけ作ることもできる。
 
 ### Blade（`scripts/blade.gd`、Node）
 座標は画面 px ではなく「棒の座標」（x = 0〜bar_length、y = 半径）。変換は PartView が持つ。
@@ -136,6 +140,7 @@ tool_input.enabled = false              # 検品中など入力を止める(押�
 ## 設計書への指摘（実装時に決めたこと）
 
 - **区間 → 無段階**: 設計書の「N 区間 + 数字キー」はやめ、棒を 200 サンプルの無段階の輪郭にした。後工程はカーソル式（← → で位置、Space で削る、Shift+Space で盛る）。難しさの源は「狙った位置に止める」「Shift の切り替え」「連打の行き過ぎ」
+- **穴 → ゲージ**: 目標は「穴の半径 1 つ」ではなく「サンプルごとの目標半径」。円筒のほか 1 段・2 段・テーパーが出る。題材は「穴に通す」から「ゲージ（型）に当てる」に変える。型に入らなければ太すぎ、型との隙間が公差を超えればガタつき。段と段の間は後工程の削り窓（幅 5）より狭いと直せないので `min_segment_length`（10）以上にしている
 - **単位の混在**: 設計書は直径と半径が混ざっていたので内部は半径で統一した
 - **刃の慣性**: ばね・ダンパの 2 次系。`blade_damping` を下げると行き過ぎが増える。既定値（剛性 60 / 減衰 6）は減衰比 0.39 で、目標の約 25% 行き過ぎる
 - **刃の幅**: 無段階なので刃に幅（`blade_half_width`）が無いと掃引に隙間ができて「全長を削った」判定に届かない。幅はマウスホイールで 0.5〜8.0 の間で変えられる（前工程内の「速いが粗い / 遅いが丁寧」の選択肢）

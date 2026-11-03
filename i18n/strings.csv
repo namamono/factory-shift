@@ -24,6 +24,11 @@ UI_INSPECTION,Inspection,検品
 UI_TOL_LOOSE,Loose,緩い
 UI_TOL_MEDIUM,Medium,中
 UI_TOL_TIGHT,Tight,厳しい
+UI_SHAPE_CYLINDER,Cylinder,円筒
+UI_SHAPE_STEP,Step,段付き
+UI_SHAPE_DOUBLE_STEP,Double step,二段
+UI_SHAPE_TAPER,Taper,テーパー
+UI_GAUGE,Gauge,ゲージ
 UI_PASSED,PASS,合格
 UI_FAILED,FAIL,不合格
 UI_TOO_THICK,Too thick,太すぎ

@@ -29,12 +29,23 @@ extends Resource
 @export_range(10, 1000) var sample_count: int = 200
 ## 素材の初期半径(全長で一律)
 @export var material_radius: float = 50.0
-## 穴の半径の下限。部品ごとにシードから決まる
+## 目標半径(ゲージの半径)の下限。部品ごとにシードから決まる
 @export var hole_radius_min: float = 30.0
-## 穴の半径の上限
+## 目標半径の上限
 @export var hole_radius_max: float = 40.0
-## 穴の半径の刻み(0.5 なら 30.0, 30.5, 31.0 …)
+## 目標半径の刻み(0.5 なら 30.0, 30.5, 31.0 …)
 @export var hole_radius_step: float = 0.5
+
+@export_subgroup("Target shape")
+## 形の出やすさ(円筒 / 1 段 / 2 段 / テーパー)。0 にするとその形は出ない
+@export var shape_weights: PackedInt32Array = PackedInt32Array([1, 1, 1, 1])
+## 段差やテーパーの高さ(半径の差)の下限
+@export var feature_height_min: float = 2.0
+## 段差やテーパーの高さの上限
+@export var feature_height_max: float = 6.0
+## 段と段の間の最小の長さ(長さ単位)。後工程の削り窓(cut_half_width×2)より狭い段は直せないので、
+## その 2 倍以上にしておく
+@export var min_segment_length: float = 10.0
 ## 公差(緩い / 中 / 厳しい)。穴の半径からこの値だけ細くても合格
 @export var tolerances: PackedFloat32Array = PackedFloat32Array([6.0, 3.0, 1.0])
 ## 得点(緩い / 中 / 厳しい)

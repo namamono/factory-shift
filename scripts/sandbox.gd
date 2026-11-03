@@ -119,14 +119,15 @@ func _draw() -> void:
 func _update_info() -> void:
 	var next := generator.peek_next()
 	var lines := PackedStringArray()
-	lines.append("seed %d   part #%d   tol class %d (±%.1f)   hole r %.1f   score %d" % [
-		generator.seed_value, part.id, part.tol_class, part.tolerance, part.hole_radius, part.score])
-	lines.append("next: tol class %d  hole r %.1f" % [next.tol_class, next.hole_radius])
+	lines.append("seed %d   part #%d   shape %s   tol class %d (±%.1f)   max target r %.1f   score %d" % [
+		generator.seed_value, part.id, part.shape_name(), part.tol_class, part.tolerance, part.hole_radius, part.score])
+	lines.append("next: shape %s  tol class %d  max target r %.1f" % [next.shape_name(), next.tol_class, next.hole_radius])
 	lines.append("all cut: %s   PASS: %s   blade cut events: %d   tool hits: %d   state colors: %s" % [
 		str(part.is_all_cut()), str(part.is_pass()), cut_count, tool_count, "on" if view.show_state_colors else "off (front stage view)"])
 	lines.append("blade x %.1f  y %.1f  half width %.1f   target x %.1f  y %.1f   cutting %s   |   cursor x %.1f  r here %.1f" % [
 		blade.position.x, blade.position.y, blade.half_width, blade.target.x, blade.target.y, str(blade.is_cutting),
 		tool_input.cursor_x, part.radius_at(tool_input.cursor_x)])
+	lines[lines.size() - 1] += "  target here %.1f" % part.target_at(tool_input.cursor_x)
 	lines.append(str(part))
 	lines.append("")
 	lines.append("LMB hold: cut   Wheel: blade width   Left/Right or A/D: cursor   Space/Z: cut here   Shift+Space: weld here   Tab: toggle colors   Enter/N: next part   R: restart same seed")

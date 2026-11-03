@@ -24,6 +24,8 @@ func _init() -> void:
 	test_blade_overshoot()
 	test_blade_width()
 	test_tool_input_cursor()
+	test_target_shapes()
+	test_part_with_shaped_target()
 	print("")
 	print("passed: %d  failed: %d" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
@@ -67,7 +69,8 @@ func test_part_judgement() -> void:
 	var q := _part(2, 30.0)  # 厳しい: 公差 1
 	q.cut_range(0.0, q.bar_length, 30.5)
 	check(q.sample_state(0) == 1 and not q.is_pass(), "1 か所でも穴より太ければ不合格")
-	check(is_equal_approx(q.lower_limit(), 29.0), "厳しい公差の下限は 29.0")
+	check(is_equal_approx(q.lower_limit(0), 29.0), "厳しい公差の下限は 29.0")
+	check(is_equal_approx(q.target_at(50.0), 30.0) and is_equal_approx(q.hole_radius, 30.0), "float で作ると円筒の目標になる")
 	check(q.score == 600 and p.score == 250, "得点は公差クラスから決まる")
 	check(is_equal_approx(p.index_to_x(0), 0.25) and p.x_to_index(99.9) == 199 and p.x_to_index(-5.0) == 0, "サンプル番号と x の変換")
 
@@ -255,6 +258,131 @@ func test_blade_width() -> void:
 	check(is_equal_approx(p.radius_at(46.0), 45.0) and is_equal_approx(p.radius_at(54.0), 45.0), "半幅 5 なら ±5 の範囲が削れる")
 	check(is_equal_approx(p.radius_at(44.0), 50.0) and is_equal_approx(p.radius_at(56.0), 50.0), "半幅 5 の外は削れない")
 	blade.free()
+
+
+## 配列の中の異なる値(0.01 刻みで丸めて数える)を昇順で返す
+func _distinct_levels(arr: PackedFloat32Array) -> Array:
+	var seen := {}
+	for v in arr:
+		seen[snappedf(v, 0.01)] = true
+	var keys := seen.keys()
+	keys.sort()
+	return keys
+
+
+## 配列の値が切り替わる位置(サンプル番号)を返す
+func _transitions(arr: PackedFloat32Array) -> Array:
+	var out := []
+	for i in range(1, arr.size()):
+		if not is_equal_approx(arr[i], arr[i - 1]):
+			out.append(i)
+	return out
+
+
+func test_target_shapes() -> void:
+	var params := _params()
+	var g := PartGeneratorScript.new(params, 99)
+	var spacing := params.bar_length / float(params.sample_count)
+	var hmin: float = params.feature_height_min
+	var hmax: float = params.feature_height_max
+	var min_len: float = params.min_segment_length
+
+	for trial in 30:
+		# 円筒
+		var cyl: PackedFloat32Array = g.build_target(Part.Shape.CYLINDER)
+		check(cyl.size() == params.sample_count and _distinct_levels(cyl).size() == 1, "円筒は全長で同じ目標")
+		check(cyl[0] >= params.hole_radius_min and cyl[0] <= params.hole_radius_max, "目標半径は範囲内")
+
+		# 1 段
+		var step: PackedFloat32Array = g.build_target(Part.Shape.STEP)
+		var lv := _distinct_levels(step)
+		var tr := _transitions(step)
+		check(lv.size() == 2 and tr.size() == 1, "1 段は 2 つの高さと 1 つの境界 (高さ %d, 境界 %d)" % [lv.size(), tr.size()])
+		if lv.size() == 2:
+			var h: float = lv[1] - lv[0]
+			check(h >= hmin - 0.01 and h <= hmax + 0.01, "段差の高さは %.1f〜%.1f (実際 %.2f)" % [hmin, hmax, h])
+		if tr.size() == 1:
+			var b: float = float(tr[0]) * spacing
+			check(b >= min_len - spacing and b <= params.bar_length - min_len + spacing, "段の両側は最小区間長以上 (境界 %.1f)" % b)
+
+		# 2 段
+		var dstep: PackedFloat32Array = g.build_target(Part.Shape.DOUBLE_STEP)
+		var tr2 := _transitions(dstep)
+		check(tr2.size() == 2, "2 段は 2 つの境界 (実際 %d)" % tr2.size())
+		if tr2.size() == 2:
+			var b1: float = float(tr2[0]) * spacing
+			var b2: float = float(tr2[1]) * spacing
+			check(b1 >= min_len - spacing and b2 - b1 >= min_len - spacing and params.bar_length - b2 >= min_len - spacing,
+				"2 段の各区間は最小区間長以上 (%.1f, %.1f)" % [b1, b2])
+			var d1: float = absf(dstep[tr2[0]] - dstep[tr2[0] - 1])
+			var d2: float = absf(dstep[tr2[1]] - dstep[tr2[1] - 1])
+			check(d1 >= hmin - 0.01 and d1 <= hmax + 0.01 and d2 >= hmin - 0.01 and d2 <= hmax + 0.01, "2 段の各段差は範囲内 (%.2f, %.2f)" % [d1, d2])
+		for v in dstep:
+			if v < params.hole_radius_min - 0.01 or v > params.hole_radius_max + 0.01:
+				check(false, "2 段の目標半径が範囲外 %.2f" % v)
+				break
+
+		# テーパー
+		var taper: PackedFloat32Array = g.build_target(Part.Shape.TAPER)
+		var mono := true
+		var sgn := signf(taper[taper.size() - 1] - taper[0])
+		for i in range(1, taper.size()):
+			if signf(taper[i] - taper[i - 1]) * sgn < 0.0:
+				mono = false
+		var drop := absf(taper[taper.size() - 1] - taper[0])
+		check(mono, "テーパーは単調")
+		check(drop >= hmin * 0.9 and drop <= hmax, "テーパーの高さは範囲内 (実際 %.2f)" % drop)
+
+	# 重みで形を絞れる
+	params.shape_weights = PackedInt32Array([0, 1, 0, 0])
+	var g2 := PartGeneratorScript.new(params, 5)
+	var all_step := true
+	for i in 10:
+		if g2.take_next().shape_kind != Part.Shape.STEP:
+			all_step = false
+	check(all_step, "重み [0,1,0,0] なら全て 1 段")
+	params.shape_weights = PackedInt32Array([0, 0, 0, 0])
+	var g3 := PartGeneratorScript.new(params, 5)
+	check(g3.take_next().shape_kind == Part.Shape.CYLINDER, "重みが全て 0 なら円筒")
+
+	# 同じシードなら同じ形
+	var p4 := _params()
+	var a := PartGeneratorScript.new(p4, 777)
+	var b := PartGeneratorScript.new(p4, 777)
+	var same := true
+	for i in 10:
+		var pa: Part = a.take_next()
+		var pb: Part = b.take_next()
+		if pa.shape_kind != pb.shape_kind or pa.target != pb.target:
+			same = false
+	check(same, "同じシードなら同じ形・同じ目標")
+
+
+func test_part_with_shaped_target() -> void:
+	var params := _params()
+	var n := params.sample_count
+	var target := PackedFloat32Array()
+	target.resize(n)
+	for i in n:
+		target[i] = 38.0 if i < n / 2 else 34.0  # 左半分 38、右半分 34 の段
+	var p := PartScript.new(params, 1, target)  # 中: 公差 3
+	p.shape_kind = Part.Shape.STEP
+	check(is_equal_approx(p.hole_radius, 38.0), "hole_radius は目標の最大値")
+	check(is_equal_approx(p.target_at(10.0), 38.0) and is_equal_approx(p.target_at(90.0), 34.0), "target_at は位置ごとの目標")
+	check(is_equal_approx(p.lower_limit(0), 35.0) and is_equal_approx(p.lower_limit(n - 1), 31.0), "下限は目標 - 公差")
+	p.cut_to_target()
+	check(p.is_pass(), "目標の形ちょうどなら合格")
+	# 左半分を 34 まで削ると、左は細すぎ(目標 38 - 3 = 35 を下回る)
+	p.cut_range(0.0, 50.0, 34.0)
+	check(p.sample_state(0) == -1 and p.sample_state(n - 1) == 0 and not p.is_pass(), "段の高い側だけ細すぎになる")
+	# 右半分が 36 のままだと太すぎ
+	var q := PartScript.new(params, 1, target)
+	q.cut_range(0.0, q.bar_length, 36.0)
+	check(q.sample_state(0) == 0 and q.sample_state(n - 1) == 1 and not q.is_pass(), "段の低い側だけ太すぎになる")
+	# 複製は目標と形を引き継ぐ
+	var d := p.duplicate_part()
+	check(d.target == p.target and d.shape_kind == p.shape_kind and d.radii == p.radii, "duplicate_part は目標と形を引き継ぐ")
+	check(p.shape_name() == "step", "形の名前")
 
 
 func test_tool_input_cursor() -> void:

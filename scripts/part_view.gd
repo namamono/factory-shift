@@ -82,15 +82,34 @@ func _draw() -> void:
 		draw_polyline(top, color_outline, 1.0)
 		draw_polyline(bottom, color_outline, 1.0)
 
-	# 公差帯(穴の半径 〜 穴の半径 - 公差)。上下対称に、棒の上に半透明で重ねる
-	# (棒より後に描かないと、素材が太いうちは帯が隠れて目標が見えない)
+	# 公差帯(目標 〜 目標 - 公差)。目標は形(段・テーパー)を持つのでサンプルごとに描く。
+	# 上下対称に、棒の上に半透明で重ねる(棒より後に描かないと、素材が太いうちは帯が隠れて目標が見えない)
 	if show_band:
-		var r_hi := part.hole_radius * px_per_unit
-		var r_lo := part.lower_limit() * px_per_unit
-		draw_rect(Rect2(left, -r_hi, length_px, r_hi - r_lo), color_band)
-		draw_rect(Rect2(left, r_lo, length_px, r_hi - r_lo), color_band)
-		draw_line(Vector2(left, -r_hi), Vector2(left + length_px, -r_hi), color_band, 1.0)
-		draw_line(Vector2(left, r_hi), Vector2(left + length_px, r_hi), color_band, 1.0)
+		# 帯はサンプルごとの矩形で塗る(多角形の三角形分割に頼らない)
+		for i in n:
+			var x := left + i * w
+			var r_hi := part.target[i] * px_per_unit
+			var r_lo := part.lower_limit(i) * px_per_unit
+			# 半透明なので重ねると縞になる。幅はちょうど w にする
+			draw_rect(Rect2(x, -r_hi, w, r_hi - r_lo), color_band)
+			draw_rect(Rect2(x, r_lo, w, r_hi - r_lo), color_band)
+		# 目標の線。同じ点が連続すると polyline が崩れるので、目標が変わる所だけ頂点にする
+		var line := PackedVector2Array()
+		var prev := part.target[0]
+		line.append(Vector2(left, -prev * px_per_unit))
+		for i in range(1, n):
+			var t := part.target[i]
+			if not is_equal_approx(t, prev):
+				var x := left + i * w
+				line.append(Vector2(x, -prev * px_per_unit))
+				line.append(Vector2(x, -t * px_per_unit))
+				prev = t
+		line.append(Vector2(left + length_px, -prev * px_per_unit))
+		draw_polyline(line, color_band, 1.0)
+		var mirrored := PackedVector2Array()
+		for p in line:
+			mirrored.append(Vector2(p.x, -p.y))
+		draw_polyline(mirrored, color_band, 1.0)
 
 	# 軸線
 	draw_line(Vector2(left - 10.0, 0.0), Vector2(left + length_px + 10.0, 0.0), color_axis, 1.0)
