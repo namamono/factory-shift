@@ -16,14 +16,15 @@ Game Off 2026（テーマ: SHIFT）向けの 3 分スコアアタック。
 
 **コア（ロジック）だけ実装済み。画面・演出・音は未実装。**
 
-`scenes/sandbox.tscn` を実行すると、1 本の棒を前工程操作（マウス）と後工程操作（数字キー）で加工できる検証用画面が開く。本番の画面ではなく、コア API の使い方の実例。
+`scenes/sandbox.tscn` を実行すると、1 本の棒を前工程操作（マウス）と後工程操作（キーボード）で加工できる検証用画面が開く。本番の画面ではなく、コア API の使い方の実例。
 
 | 操作 | 効果 |
 |---|---|
 | マウス移動 | 刃を動かす（X = 長さ方向、Y = 切り込みの深さ。軸に近いほど深い） |
 | 左ボタン押しっぱなし | 刃が棒に当たって削れる |
-| 1〜0 キー | 対応する区間を 0.5 削る（長押しでリピート） |
-| Shift + 1〜0 | 対応する区間に肉盛り溶接（隣にも広がる） |
+| ← → / A D | 後工程のカーソルを動かす（短く押すと 1、長押しで連続移動） |
+| Space / Z | カーソル位置を 0.5 削る（長押しで連打） |
+| Shift + Space | カーソル位置に肉盛り溶接（山なりに広がる） |
 | Enter / N | 次の素材を流す |
 | R | 同じシードで最初から |
 
@@ -35,10 +36,10 @@ Game Off 2026（テーマ: SHIFT）向けの 3 分スコアアタック。
 project.godot          4.7 / Compatibility / 1280x720 / 翻訳 CSV 登録
 data/game_params.gd    全パラメータ(@export)。設計書「パラメータ初期値」
 data/game_params.tres  上のインスタンス。インスペクタで値を変えて調整する
-scripts/part.gd        棒のモデルと合否判定
+scripts/part.gd        棒のモデル(無段階の輪郭)と合否判定、削り・溶接
 scripts/part_generator.gd  袋方式 + シード付き乱数
-scripts/blade.gd       前工程の刃(ばね・ダンパ慣性、掃引切削)
-scripts/key_repeat.gd  後工程の数字キー入力(自前キーリピート、Shift で溶接)
+scripts/blade.gd       前工程の刃(ばね・ダンパ慣性、刃幅つき掃引切削)
+scripts/tool_input.gd  後工程のキーボード入力(カーソル移動、工具、Shift で溶接、自前キーリピート)
 scripts/part_view.gd   輪郭 + 公差帯 + 赤青の最小描画
 scripts/sandbox.gd     検証用サンドボックス
 scenes/                sandbox.tscn, part_view.tscn
@@ -53,7 +54,9 @@ docs/DESIGN.md         設計書
 ## コア API の使い方
 
 ### 単位
-内部は全て**半径**で統一している。設計書の「直径 100 / 穴 60〜80」は半径 50 / 30〜40 として扱う。
+- 太さは全て**半径**。設計書の「直径 100 / 穴 60〜80」は半径 50 / 30〜40 として扱う
+- 長さ方向は `bar_length`（既定 100）を全長とする長さ単位。刃や工具の幅、カーソル速度もこの単位
+- 棒は `sample_count`（既定 200）個のサンプルに分けて半径を持つ。設計書の「N 区間」は廃止し、無段階の輪郭にした
 
 ### GameParams（`data/game_params.gd`）
 全ての調整値。`data/game_params.tres` をインスペクタで編集する。
@@ -62,14 +65,16 @@ docs/DESIGN.md         設計書
 ### Part（`scripts/part.gd`）
 ```gdscript
 var part := generator.take_next()       # PartGenerator から受け取る
-part.radii                              # 区間ごとの半径(PackedFloat32Array)
-part.cut_to(i, r)                       # 区間 i を半径 r まで削る(太くはならない)
-part.cut_step(i, params.cut_step)       # 後工程の 1 打
-part.weld(i, params.weld_amount, params.weld_spread)  # 肉盛り溶接(隣にも広がる)
-part.is_all_sections_cut()              # 前工程「完成」ボタンの有効条件
-part.section_state(i)                   # +1 太すぎ(赤) / -1 細すぎ(青) / 0 公差内
+part.radii                              # サンプルごとの半径(PackedFloat32Array)
+part.radius_at(x)                       # x の位置の半径
+part.cut_to(i, r)                       # サンプル i を半径 r まで削る(太くはならない)
+part.cut_range(x0, x1, r)               # 範囲を r まで削る
+part.cut_at(x, params.cut_half_width, params.cut_step)        # 後工程の削り 1 打(幅内を平らに)
+part.weld_at(x, params.weld_half_width, params.weld_amount)   # 肉盛り溶接 1 打(山なり)
+part.is_all_cut()                       # 前工程「完成」ボタンの有効条件(全長を一度は削った)
+part.sample_state(i)                    # +1 太すぎ(赤) / -1 細すぎ(青) / 0 公差内
 part.is_pass()                          # 検品の合否
-part.score, part.tol_class, part.hole_radius, part.tolerance, part.id
+part.score, part.tol_class, part.hole_radius, part.tolerance, part.id, part.bar_length
 ```
 
 ### PartGenerator（`scripts/part_generator.gd`）
@@ -82,55 +87,60 @@ generator.take_next()         # 取り出す
 袋方式（緩 2・中 2・厳 1 をシャッフルして使い切る）と穴の半径はシードから決まる。同じシードなら同じ列になる。
 
 ### Blade（`scripts/blade.gd`、Node）
-座標は画面 px ではなく「区間座標」（x = 区間位置 0〜N、y = 半径）。変換は PartView が持つ。
+座標は画面 px ではなく「棒の座標」（x = 0〜bar_length、y = 半径）。変換は PartView が持つ。
 ```gdscript
 blade.setup(params, part, start_pos)
-blade.set_target(view.local_to_section(view.to_local(get_global_mouse_position())))
+blade.set_target(view.local_to_bar(view.to_local(get_global_mouse_position())))
 blade.set_cutting(左ボタンが押されているか)
 blade.step(delta)             # _process で毎フレーム
-blade.section_cut.connect(...)  # 削れた瞬間(火花・音)
+blade.cut.connect(...)        # 削れた瞬間(火花・音)。1 更新につき最大 1 回
 ```
-1 フレームで複数区間を跨いでも中間を飛ばさない（掃引処理）。粗さの源は慣性だけで乱数は無い。
+刃には幅がある（`blade_half_width`）。1 フレームで大きく動いても線分で掃引するので途中を飛ばさない。粗さの源は慣性だけで乱数は無い。
 
-### SectionKeyInput（`scripts/key_repeat.gd`、Node）
+### ToolInput（`scripts/tool_input.gd`、Node）
 ```gdscript
-key_input.setup(params, part.section_count())
-key_input.section_action.connect(func(i, weld): ...)  # weld=true なら盛る
-key_input.enabled = false     # 検品中など入力を止める(押しっぱなしも解除)
+tool_input.setup(params, part.bar_length)
+tool_input.cursor_x                     # カーソル位置(描画に使う)
+tool_input.tool_action.connect(func(x, weld): ...)  # weld=true なら盛る
+tool_input.cursor_moved.connect(...)
+tool_input.enabled = false              # 検品中など入力を止める(押しっぱなしも解除)
 ```
-物理キーコードで判定し、キーリピートは `key_repeat_delay` / `key_repeat_interval` で自前実装。
+← → / A D でカーソル、Space / Z で工具、Shift で削る→盛るが切り替わる。物理キーコードで判定し、キーリピートは `key_repeat_delay` / `key_repeat_interval` で自前実装。
+`set_direction(dir)` と `fire_tool(weld)` で外部入力（ボタンなど）からも操作できる。
 
 ### PartView（`scripts/part_view.gd`、Node2D）
-`set_part(part)` して `queue_redraw()`。`length_px` と `px_per_unit` で大きさを変えられるので、在庫のミニ表示にも作業台にも使える。`section_to_local` / `local_to_section` で区間座標と px を相互変換する。
+`set_part(part)` して `queue_redraw()`。`length_px` と `px_per_unit` で大きさを変えられるので、在庫のミニ表示にも作業台にも使える。`bar_to_local` / `local_to_bar` で棒の座標と px を相互変換する。
 
 ---
 
 ## 残り作業（画面・演出・音）
 
 1. **Main の状態機械**: Title → Front → Back → Result。180 秒タイマーは両工程で共有
-2. **前工程画面**: 素材の流入、次素材の公差プレビュー（`peek_next`）、完成（`is_all_sections_cut` が条件）/ パス（3 秒ロック）/ SHIFT CHANGE ボタン。残り時間が少ないときはボタンを点滅、在庫 0 なら確認ダイアログ
-3. **後工程画面**: 在庫グリッド（公差クラス・得点・赤青ミニ輪郭）、作業台、穴へのドラッグで検品（この間 `key_input.enabled = false`）、OK で確定、不合格は 5 秒ロック、作業台へ戻すのはペナルティ無し
+2. **前工程画面**: 素材の流入、次素材の公差プレビュー（`peek_next`）、完成（`is_all_cut` が条件）/ パス（3 秒ロック）/ SHIFT CHANGE ボタン。残り時間が少ないときはボタンを点滅、在庫 0 なら確認ダイアログ
+3. **後工程画面**: 在庫グリッド（公差クラス・得点・赤青ミニ輪郭）、作業台（カーソル表示は sandbox.gd の `_draw` を参考に）、穴へのドラッグで検品（この間 `tool_input.enabled = false`）、OK で確定、不合格は 5 秒ロック、作業台へ戻すのはペナルティ無し
 4. **時間切れ**: 入力を即時無効化し、加工中・未処理の部品は 0 点でリザルトへ
 5. **タイトル**: 操作説明 2 枚（前工程 / 後工程）、シード入力、言語切替（`TranslationServer.set_locale("ja")`）
 6. **リザルト**: スコア、シード表示、ベスト更新（`user://` に保存）、同じシードで再挑戦
 7. **音**: 旋盤回転ループ、切削、溶接、合格、不合格、残り 30 秒警告、ボタン音（投票カテゴリに Audio がある）
-8. **演出**: 棒の回転を示す縞、切削の火花（`Blade.section_cut`）、穴を通過するアニメ
+8. **演出**: 棒の回転を示す縞、切削の火花（`Blade.cut`）、穴を通過するアニメ
 9. **提出**: GitHub 公開リポジトリへ push、itch.io に Web zip と Windows zip をアップロード
 
 ---
 
 ## 設計書への指摘（実装時に決めたこと）
 
+- **区間 → 無段階**: 設計書の「N 区間 + 数字キー」はやめ、棒を 200 サンプルの無段階の輪郭にした。後工程はカーソル式（← → で位置、Space で削る、Shift+Space で盛る）。難しさの源は「狙った位置に止める」「Shift の切り替え」「連打の行き過ぎ」
 - **単位の混在**: 設計書は直径と半径が混ざっていたので内部は半径で統一した
 - **刃の慣性**: ばね・ダンパの 2 次系。`blade_damping` を下げると行き過ぎが増える。既定値（剛性 60 / 減衰 6）は減衰比 0.39 で、目標の約 25% 行き過ぎる
-- **区間飛ばし**: 速く動かしても線分で掃引するので、中間の区間も削れる
-- **溶接の端**: 区間 1 / 10 の外側への広がりは捨てる
+- **刃の幅**: 無段階なので刃に幅（`blade_half_width`）が無いと掃引に隙間ができて「全長を削った」判定に届かない
+- **溶接の形**: 中心で `weld_amount`、`weld_half_width` で 0 になる山なり（余弦）。端からはみ出す分は捨てる
+- **公差**: 無段階だと曲線のどこか 1 点でも外れると不合格になるので、「厳しい = 1」はかなり厳しい。調整順序の 2 番目で合わせ直す
 - **テーマ表現**: 1 回きりの切り替えは「SHIFT CHANGE（シフト交代）」と呼ぶ
 
 ### 調整の順序（設計書より）
 1. 刃の慣性（`blade_stiffness` / `blade_damping`）で前工程の誤差幅を決める
 2. 公差 3 段階（`tolerances`）を「入る / ぎりぎり / 入らない」になるよう合わせる
-3. 後工程の操作速度（`cut_step` / `key_repeat_*`）
+3. 後工程の操作速度（`cursor_speed` / `cursor_tap_step` / `cut_step` / `cut_half_width` / `key_repeat_*`）
 4. 得点（`scores`）を実測の所要時間から計算し直す
 
 ---

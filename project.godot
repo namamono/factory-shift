@@ -25,7 +25,6 @@ window/stretch/aspect="expand"
 [internationalization]
 
 locale/translations=PackedStringArray("res://i18n/strings.en.translation", "res://i18n/strings.ja.translation")
-locale/fallback="en"
 
 [rendering]
 

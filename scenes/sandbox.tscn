@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/sandbox.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/part_view.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/blade.gd" id="3"]
-[ext_resource type="Script" path="res://scripts/key_repeat.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/tool_input.gd" id="4"]
 [ext_resource type="Resource" path="res://data/game_params.tres" id="5"]
 
 [node name="Sandbox" type="Node2D"]
@@ -17,7 +17,7 @@ script = ExtResource("2")
 [node name="Blade" type="Node" parent="."]
 script = ExtResource("3")
 
-[node name="KeyInput" type="Node" parent="."]
+[node name="ToolInput" type="Node" parent="."]
 script = ExtResource("4")
 
 [node name="Info" type="Label" parent="."]

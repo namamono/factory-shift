@@ -3,24 +3,25 @@ extends Node
 ## 前工程の刃。マウス(目標位置)にばね・ダンパで慣性付きに追従し、
 ## 左ボタンを押している間だけ棒に当たって削る。
 ##
-## 座標系は画面ピクセルではなく「区間座標」で扱う:
-##   x = 長さ方向の位置(区間 i の範囲は [i, i+1))
+## 座標系は画面ピクセルではなく「棒の座標」で扱う:
+##   x = 長さ方向の位置(0 〜 bar_length)
 ##   y = 半径(刃の高さ。小さいほど深く削る)
-## 画面座標との変換は PartView(section_to_local / local_to_section)が担当する。
+## 画面座標との変換は PartView(bar_to_local / local_to_bar)が担当する。
 ##
+## 刃には幅がある(blade_half_width)。刃の位置 ± 半幅の範囲が削れる。
 ## 粗さの源は慣性だけ(手ブレなどの乱数は入れない)。
 ## blade_damping を下げると行き過ぎが増え、blade_stiffness を上げると機敏になる。
 
-## 区間が削られたときに出る(火花や音の演出に使う)
-signal section_cut(index: int, radius: float)
+## 削れたときに出る(火花や音の演出に使う)。1 回の更新につき最大 1 回
+signal cut(x: float, radius: float)
 
 var params: GameParams
 ## 削る対象。null なら動くだけで削らない
 var part: Part
-## 刃の現在位置(区間座標)
+## 刃の現在位置(棒の座標)
 var position := Vector2.ZERO
 var velocity := Vector2.ZERO
-## 追従先(通常はマウス位置を区間座標に変換したもの)
+## 追従先(通常はマウス位置を棒の座標に変換したもの)
 var target := Vector2.ZERO
 ## 左ボタンを押している間 true。false の間は刃が退避していて削れない
 var is_cutting := false
@@ -72,28 +73,36 @@ func _integrate(h: float) -> void:
 		cut_segment(prev, position)
 
 
-## 線分 a→b が通過した各区間を、その区間内で刃が取った最小の高さまで削る。
-## 1 フレームで複数区間を跨いでも中間の区間を飛ばさない(掃引処理)。
+## 刃の中心が線分 a→b を通過したとき、刃の幅ぶんを含めて触れた各サンプルを、
+## そのサンプルに刃が重なっていた間の最小の高さまで削る。
+## 1 フレームで大きく動いても途中を飛ばさない(掃引処理)。
 func cut_segment(a: Vector2, b: Vector2) -> void:
 	if part == null:
 		return
-	var n := part.section_count()
-	var x0 := minf(a.x, b.x)
-	var x1 := maxf(a.x, b.x)
-	if x1 < 0.0 or x0 >= float(n):
+	var hw: float = maxf(params.blade_half_width, 0.0)
+	var x0 := minf(a.x, b.x) - hw
+	var x1 := maxf(a.x, b.x) + hw
+	var rng := part.index_range(x0, x1)
+	if rng.y < rng.x:
 		return
-	var i0 := clampi(int(floorf(x0)), 0, n - 1)
-	var i1 := clampi(int(floorf(x1)), 0, n - 1)
-	for i in range(i0, i1 + 1):
-		# 区間 [i, i+1) と線分が重なる x の範囲
-		var lo := maxf(x0, float(i))
-		var hi := minf(x1, float(i + 1))
+	var dx := b.x - a.x
+	var changed := false
+	for i in range(rng.x, rng.y + 1):
+		var xs := part.index_to_x(i)
 		var y_min: float
-		if absf(b.x - a.x) < 0.000001:
+		if absf(dx) < 0.000001:
+			# 横に動いていない。刃の幅の中なら線分全体が当たる
 			y_min = minf(a.y, b.y)
 		else:
-			var t_lo := (lo - a.x) / (b.x - a.x)
-			var t_hi := (hi - a.x) / (b.x - a.x)
+			# 刃の範囲 [xs-hw, xs+hw] に中心がある区間を線分のパラメータ t で求める
+			var t1 := (xs - hw - a.x) / dx
+			var t2 := (xs + hw - a.x) / dx
+			var t_lo := clampf(minf(t1, t2), 0.0, 1.0)
+			var t_hi := clampf(maxf(t1, t2), 0.0, 1.0)
+			if t_hi < t_lo:
+				continue
 			y_min = minf(lerpf(a.y, b.y, t_lo), lerpf(a.y, b.y, t_hi))
 		if part.cut_to(i, y_min):
-			section_cut.emit(i, part.radii[i])
+			changed = true
+	if changed:
+		cut.emit(b.x, b.y)
