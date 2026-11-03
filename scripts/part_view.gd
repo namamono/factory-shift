@@ -15,6 +15,10 @@ extends Node2D
 @export var px_per_unit: float = 3.0
 ## 公差帯を描くか(在庫ミニ表示では消してもよい)
 @export var show_band: bool = true
+## 判定色(太すぎ=赤、細すぎ=青)を塗るか。
+## 前工程では false にして帯だけ見せる(入っているかは目で測る)。
+## 後工程では true。SHIFT CHANGE した瞬間に在庫が赤青で染まる演出に使う
+@export var show_state_colors: bool = true
 ## 輪郭線を描くか
 @export var show_outline: bool = true
 ## 色
@@ -63,11 +67,12 @@ func _draw() -> void:
 	for i in n:
 		var r := part.radii[i] * px_per_unit
 		var col := color_ok
-		match part.sample_state(i):
-			1:
-				col = color_thick
-			-1:
-				col = color_thin
+		if show_state_colors:
+			match part.sample_state(i):
+				1:
+					col = color_thick
+				-1:
+					col = color_thin
 		var x := left + i * w
 		draw_rect(Rect2(x, -r, w + 0.5, r * 2.0), col)
 		top.append(Vector2(x + w * 0.5, -r))

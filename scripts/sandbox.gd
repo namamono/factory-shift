@@ -10,6 +10,7 @@ extends Node2D
 ##   ← → / A D           後工程のカーソルを動かす(短く押すと少し、長押しで連続移動)
 ##   Space / Z           カーソル位置を削る(長押しで連打)
 ##   Shift + Space       カーソル位置に肉盛り溶接(山なりに広がる)
+##   Tab                 赤青の判定色の表示を切り替える(前工程の見え方 = 帯だけ)
 ##   Enter / N           次の素材を流す
 ##   R                   同じシードで最初からやり直す
 
@@ -79,6 +80,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_next_part()
 			KEY_R:
 				_restart(generator.seed_value)
+			KEY_TAB:
+				view.show_state_colors = not view.show_state_colors
+				view.queue_redraw()
 
 
 func _on_tool_action(x: float, weld: bool) -> void:
@@ -118,12 +122,12 @@ func _update_info() -> void:
 	lines.append("seed %d   part #%d   tol class %d (±%.1f)   hole r %.1f   score %d" % [
 		generator.seed_value, part.id, part.tol_class, part.tolerance, part.hole_radius, part.score])
 	lines.append("next: tol class %d  hole r %.1f" % [next.tol_class, next.hole_radius])
-	lines.append("all cut: %s   PASS: %s   blade cut events: %d   tool hits: %d" % [
-		str(part.is_all_cut()), str(part.is_pass()), cut_count, tool_count])
+	lines.append("all cut: %s   PASS: %s   blade cut events: %d   tool hits: %d   state colors: %s" % [
+		str(part.is_all_cut()), str(part.is_pass()), cut_count, tool_count, "on" if view.show_state_colors else "off (front stage view)"])
 	lines.append("blade x %.1f  y %.1f  half width %.1f   target x %.1f  y %.1f   cutting %s   |   cursor x %.1f  r here %.1f" % [
 		blade.position.x, blade.position.y, blade.half_width, blade.target.x, blade.target.y, str(blade.is_cutting),
 		tool_input.cursor_x, part.radius_at(tool_input.cursor_x)])
 	lines.append(str(part))
 	lines.append("")
-	lines.append("LMB hold: cut   Wheel: blade width   Left/Right or A/D: cursor   Space/Z: cut here   Shift+Space: weld here   Enter/N: next part   R: restart same seed")
+	lines.append("LMB hold: cut   Wheel: blade width   Left/Right or A/D: cursor   Space/Z: cut here   Shift+Space: weld here   Tab: toggle colors   Enter/N: next part   R: restart same seed")
 	info.text = "\n".join(lines)
