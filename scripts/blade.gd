@@ -8,16 +8,21 @@ extends Node
 ##   y = 半径(刃の高さ。小さいほど深く削る)
 ## 画面座標との変換は PartView(bar_to_local / local_to_bar)が担当する。
 ##
-## 刃には幅がある(blade_half_width)。刃の位置 ± 半幅の範囲が削れる。
+## 刃には幅がある(half_width。初期値は GameParams.blade_half_width)。刃の位置 ± 半幅の範囲が削れる。
+## 幅はプレイ中にマウスホイールで変えられる(adjust_width)。広い刃は速いが粗さも広く出る。
 ## 粗さの源は慣性だけ(手ブレなどの乱数は入れない)。
 ## blade_damping を下げると行き過ぎが増え、blade_stiffness を上げると機敏になる。
 
 ## 削れたときに出る(火花や音の演出に使う)。1 回の更新につき最大 1 回
 signal cut(x: float, radius: float)
+## 刃の幅が変わったときに出る(表示や音に使う)
+signal width_changed(half_width: float)
 
 var params: GameParams
 ## 削る対象。null なら動くだけで削らない
 var part: Part
+## 刃の半幅(長さ単位)。setup で GameParams の初期値が入り、adjust_width で変わる
+var half_width: float = 1.5
 ## 刃の現在位置(棒の座標)
 var position := Vector2.ZERO
 var velocity := Vector2.ZERO
@@ -33,6 +38,20 @@ func setup(p_params: GameParams, p_part: Part, start: Vector2) -> void:
 	position = start
 	target = start
 	velocity = Vector2.ZERO
+	half_width = clampf(params.blade_half_width, params.blade_half_width_min, params.blade_half_width_max)
+
+
+## 刃の半幅を delta だけ変える(ホイール 1 目盛りなら ±blade_width_wheel_step)。
+## 上限・下限で止まる。実際に変わったら true
+func adjust_width(delta: float) -> bool:
+	if params == null:
+		return false
+	var nw := clampf(half_width + delta, params.blade_half_width_min, params.blade_half_width_max)
+	if is_equal_approx(nw, half_width):
+		return false
+	half_width = nw
+	width_changed.emit(half_width)
+	return true
 
 
 ## 削る対象を差し替える(次の素材が流れてきたとき)
@@ -79,7 +98,7 @@ func _integrate(h: float) -> void:
 func cut_segment(a: Vector2, b: Vector2) -> void:
 	if part == null:
 		return
-	var hw: float = maxf(params.blade_half_width, 0.0)
+	var hw: float = maxf(half_width, 0.0)
 	var x0 := minf(a.x, b.x) - hw
 	var x1 := maxf(a.x, b.x) + hw
 	var rng := part.index_range(x0, x1)

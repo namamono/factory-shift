@@ -47,9 +47,15 @@ extends Resource
 @export var blade_stiffness: float = 60.0
 ## 刃の減衰。小さいほど行き過ぎる(=前工程の「粗さ」が増える)
 @export var blade_damping: float = 6.0
-## 刃の半幅(長さ単位)。刃が当たる範囲 = 刃の位置 ± この値。
+## 刃の半幅の初期値(長さ単位)。刃が当たる範囲 = 刃の位置 ± この値。
 ## 0 だと掃引の隙間ができて「全長を削った」判定に届かないので、サンプル間隔より大きくする
 @export var blade_half_width: float = 1.5
+## 刃の半幅の下限(マウスホイールで狭めたときの限界)
+@export var blade_half_width_min: float = 0.5
+## 刃の半幅の上限(ホイールで広げたときの限界)。広い刃は速いが、慣性の行き過ぎがそのまま広く出る
+@export var blade_half_width_max: float = 8.0
+## ホイール 1 目盛りで変わる半幅の量
+@export var blade_width_wheel_step: float = 0.5
 ## 物理更新の最大刻み(秒)。フレームが長くても安定させるための内部値
 @export var blade_max_substep: float = 1.0 / 120.0
 

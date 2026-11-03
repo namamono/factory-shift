@@ -6,6 +6,7 @@ extends Node2D
 ## 操作:
 ##   マウス移動          刃を動かす(X=長さ方向、Y=切り込みの深さ。軸に近いほど深い)
 ##   左ボタン押しっぱなし  刃が棒に当たって削れる
+##   マウスホイール       刃の幅を変える(上で広く、下で狭く)
 ##   ← → / A D           後工程のカーソルを動かす(短く押すと少し、長押しで連続移動)
 ##   Space / Z           カーソル位置を削る(長押しで連打)
 ##   Shift + Space       カーソル位置に肉盛り溶接(山なりに広がる)
@@ -60,8 +61,16 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
-	if mb != null and mb.button_index == MOUSE_BUTTON_LEFT:
-		blade.set_cutting(mb.pressed)
+	if mb != null:
+		match mb.button_index:
+			MOUSE_BUTTON_LEFT:
+				blade.set_cutting(mb.pressed)
+			MOUSE_BUTTON_WHEEL_UP:
+				if mb.pressed:
+					blade.adjust_width(params.blade_width_wheel_step)
+			MOUSE_BUTTON_WHEEL_DOWN:
+				if mb.pressed:
+					blade.adjust_width(-params.blade_width_wheel_step)
 		return
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo:
@@ -87,7 +96,7 @@ func _draw() -> void:
 	# 前工程の刃(三角)と目標(マウス位置、小さい丸)
 	var p := view.position + view.bar_to_local(blade.position)
 	var col := Color(1.0, 0.85, 0.2) if blade.is_cutting else Color(1.0, 1.0, 1.0, 0.5)
-	var hw_px := params.blade_half_width * view.px_per_length()
+	var hw_px := blade.half_width * view.px_per_length()
 	draw_colored_polygon(PackedVector2Array([
 		p + Vector2(-hw_px, 0), p + Vector2(hw_px, 0), p + Vector2(hw_px + 6, -18), p + Vector2(-hw_px - 6, -18)]), col)
 	var t := view.position + view.bar_to_local(blade.target)
@@ -111,10 +120,10 @@ func _update_info() -> void:
 	lines.append("next: tol class %d  hole r %.1f" % [next.tol_class, next.hole_radius])
 	lines.append("all cut: %s   PASS: %s   blade cut events: %d   tool hits: %d" % [
 		str(part.is_all_cut()), str(part.is_pass()), cut_count, tool_count])
-	lines.append("blade x %.1f  y %.1f   target x %.1f  y %.1f   cutting %s   |   cursor x %.1f  r here %.1f" % [
-		blade.position.x, blade.position.y, blade.target.x, blade.target.y, str(blade.is_cutting),
+	lines.append("blade x %.1f  y %.1f  half width %.1f   target x %.1f  y %.1f   cutting %s   |   cursor x %.1f  r here %.1f" % [
+		blade.position.x, blade.position.y, blade.half_width, blade.target.x, blade.target.y, str(blade.is_cutting),
 		tool_input.cursor_x, part.radius_at(tool_input.cursor_x)])
 	lines.append(str(part))
 	lines.append("")
-	lines.append("LMB hold: cut   Left/Right or A/D: cursor   Space/Z: cut here   Shift+Space: weld here   Enter/N: next part   R: restart same seed")
+	lines.append("LMB hold: cut   Wheel: blade width   Left/Right or A/D: cursor   Space/Z: cut here   Shift+Space: weld here   Enter/N: next part   R: restart same seed")
 	info.text = "\n".join(lines)

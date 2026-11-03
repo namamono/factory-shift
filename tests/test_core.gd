@@ -22,6 +22,7 @@ func _init() -> void:
 	test_generator_bag_and_seed()
 	test_blade_sweep()
 	test_blade_overshoot()
+	test_blade_width()
 	test_tool_input_cursor()
 	print("")
 	print("passed: %d  failed: %d" % [_passed, _failed])
@@ -228,6 +229,31 @@ func test_blade_overshoot() -> void:
 		blade.step(1.0 / 60.0)
 		min_y2 = minf(min_y2, blade.position.y)
 	check(min_y2 > min_y, "減衰を上げると行き過ぎが減る (%.2f → %.2f)" % [min_y, min_y2])
+	blade.free()
+
+
+func test_blade_width() -> void:
+	var params := _params()
+	var blade := BladeScript.new()
+	var p := _part(0, 35.0)
+	blade.setup(params, p, Vector2(50.0, 60.0))
+	check(is_equal_approx(blade.half_width, params.blade_half_width), "刃の幅は GameParams の初期値から始まる")
+	var changes := [0]
+	blade.width_changed.connect(func(_w: float) -> void: changes[0] += 1)
+	check(blade.adjust_width(params.blade_width_wheel_step) and is_equal_approx(blade.half_width, 2.0), "ホイール 1 目盛りで 0.5 広がる")
+	check(changes[0] == 1, "幅が変わると width_changed が出る")
+	for i in 100:
+		blade.adjust_width(params.blade_width_wheel_step)
+	check(is_equal_approx(blade.half_width, params.blade_half_width_max), "上限で止まる")
+	check(not blade.adjust_width(1.0), "上限では変わらず false")
+	for i in 100:
+		blade.adjust_width(-params.blade_width_wheel_step)
+	check(is_equal_approx(blade.half_width, params.blade_half_width_min), "下限で止まる")
+	# 広い刃は広く削れる
+	blade.half_width = 5.0
+	blade.cut_segment(Vector2(50.0, 60.0), Vector2(50.0, 45.0))
+	check(is_equal_approx(p.radius_at(46.0), 45.0) and is_equal_approx(p.radius_at(54.0), 45.0), "半幅 5 なら ±5 の範囲が削れる")
+	check(is_equal_approx(p.radius_at(44.0), 50.0) and is_equal_approx(p.radius_at(56.0), 50.0), "半幅 5 の外は削れない")
 	blade.free()
 
 
