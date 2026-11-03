@@ -28,11 +28,22 @@ var enabled: bool = true:
 var _held_key: Key = KEY_NONE
 var _held_index: int = -1
 var _timer: float = 0.0
+## 直近のキーイベントが持っていた Shift 修飾の状態。
+## ブラウザの合成入力など、Shift 単体の keydown が来ない環境では Input.is_key_pressed が
+## 拾えないので、イベントの shift_pressed も併せて見る
+var _shift_from_event: bool = false
 
 
 func setup(p_params: GameParams, p_section_count: int) -> void:
 	params = p_params
 	section_count = p_section_count
+
+
+func _input(event: InputEvent) -> void:
+	# UI に消費されるイベントも含めて、Shift 修飾の最新状態を追いかける
+	var key := event as InputEventKey
+	if key != null:
+		_shift_from_event = key.shift_pressed
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -80,5 +91,5 @@ func _notification(what: int) -> void:
 
 func _fire() -> void:
 	# Shift は発火のたびに見る。押しっぱなしの途中で Shift を押すと削る→盛るに切り替わる
-	var weld := Input.is_key_pressed(KEY_SHIFT)
+	var weld := Input.is_key_pressed(KEY_SHIFT) or _shift_from_event
 	section_action.emit(_held_index, weld)

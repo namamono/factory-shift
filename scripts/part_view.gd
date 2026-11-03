@@ -55,13 +55,6 @@ func _draw() -> void:
 	var w := section_px()
 	var left := -length_px * 0.5
 
-	# 公差帯(穴の半径 〜 穴の半径 - 公差)。上下対称に描く
-	if show_band:
-		var r_hi := part.hole_radius * px_per_unit
-		var r_lo := part.lower_limit() * px_per_unit
-		draw_rect(Rect2(left, -r_hi, length_px, r_hi - r_lo), color_band)
-		draw_rect(Rect2(left, r_lo, length_px, r_hi - r_lo), color_band)
-
 	# 区間ごとの輪郭
 	for i in n:
 		var r := part.radii[i] * px_per_unit
@@ -74,6 +67,16 @@ func _draw() -> void:
 		var rect := Rect2(left + i * w, -r, w, r * 2.0)
 		draw_rect(rect, col)
 		draw_rect(rect, color_outline, false, 1.0)
+
+	# 公差帯(穴の半径 〜 穴の半径 - 公差)。上下対称に、棒の上に半透明で重ねる
+	# (棒より後に描かないと、素材が太いうちは帯が隠れて目標が見えない)
+	if show_band:
+		var r_hi := part.hole_radius * px_per_unit
+		var r_lo := part.lower_limit() * px_per_unit
+		draw_rect(Rect2(left, -r_hi, length_px, r_hi - r_lo), color_band)
+		draw_rect(Rect2(left, r_lo, length_px, r_hi - r_lo), color_band)
+		draw_line(Vector2(left, -r_hi), Vector2(left + length_px, -r_hi), color_band, 1.0)
+		draw_line(Vector2(left, r_hi), Vector2(left + length_px, r_hi), color_band, 1.0)
 
 	# 軸線
 	draw_line(Vector2(left - 10.0, 0.0), Vector2(left + length_px + 10.0, 0.0), color_axis, 1.0)
