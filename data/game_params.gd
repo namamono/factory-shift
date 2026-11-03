@@ -37,15 +37,33 @@ extends Resource
 @export var hole_radius_step: float = 0.5
 
 @export_subgroup("Target shape")
-## 形の出やすさ(円筒 / 1 段 / 2 段 / テーパー)。0 にするとその形は出ない
-@export var shape_weights: PackedInt32Array = PackedInt32Array([1, 1, 1, 1])
-## 段差やテーパーの高さ(半径の差)の下限
+## 形の出やすさ(円筒 / テーパー / なだらかな段 / 波 / 膨らみ・くびれ)。0 にするとその形は出ない。
+## 垂直な段は無い: 刃に幅があるので段差 > 公差の段は腕に関係なく入らない(理不尽になる)
+@export var shape_weights: PackedInt32Array = PackedInt32Array([1, 1, 1, 1, 1])
+## 目標の傾き(長さ 1 あたりの半径の変化)の上限。全ての形はこれを超えない。
+## 平らな刃で斜面をなぞると「刃の半幅 × 傾き」だけ低く仕上がるので、
+## blade_half_width × この値 が最も厳しい公差より小さければ、狭い刃で丁寧になぞれば必ず入る
+@export var max_target_slope: float = 0.4
+## テーパー・なだらかな段・膨らみの高さ(半径の差)の下限
 @export var feature_height_min: float = 2.0
-## 段差やテーパーの高さの上限
+## 同 上限
 @export var feature_height_max: float = 6.0
-## 段と段の間の最小の長さ(長さ単位)。後工程の削り窓(cut_half_width×2)より狭い段は直せないので、
-## その 2 倍以上にしておく
-@export var min_segment_length: float = 10.0
+## なだらかな段の遷移の長さの下限。傾きの上限を守るため、高さに応じて自動で伸びる
+@export var smooth_step_transition_min: float = 20.0
+## なだらかな段の遷移の長さの上限
+@export var smooth_step_transition_max: float = 30.0
+## 波の振幅(半径)の下限
+@export var wave_amplitude_min: float = 1.0
+## 波の振幅の上限。傾きの上限を守るため、周期数に応じて自動で縮む
+@export var wave_amplitude_max: float = 3.0
+## 波の周期数(全長あたり)の下限
+@export var wave_periods_min: float = 1.0
+## 波の周期数の上限
+@export var wave_periods_max: float = 2.0
+## 膨らみ・くびれの半幅の下限。傾きの上限を守るため、高さに応じて自動で広がる
+@export var bulge_half_width_min: float = 15.0
+## 膨らみ・くびれの半幅の上限
+@export var bulge_half_width_max: float = 30.0
 ## 公差(緩い / 中 / 厳しい)。穴の半径からこの値だけ細くても合格
 @export var tolerances: PackedFloat32Array = PackedFloat32Array([6.0, 3.0, 1.0])
 ## 得点(緩い / 中 / 厳しい)

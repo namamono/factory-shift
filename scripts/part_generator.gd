@@ -1,15 +1,16 @@
 class_name PartGenerator
 extends RefCounted
 ## 素材の供給。シード付き乱数で、袋方式(緩 2・中 2・厳 1 をシャッフルして使い切る)で
-## 公差クラスを決め、目標の形(円筒 / 1 段 / 2 段 / テーパー)と半径もシードから決める。
+## 公差クラスを決め、目標の形(円筒 / テーパー / なだらかな段 / 波 / 膨らみ・くびれ)と半径もシードから決める。
 ##
 ## 同じシードなら同じ順番で同じ部品が出る(友人とのスコア比較用)。
 ## Array.shuffle() はグローバル乱数を使ってしまうので、ここでは自前でシャッフルする。
 ##
 ## 形の制約:
 ##   - 目標半径は hole_radius_min 〜 hole_radius_max の中に収める
-##   - 段差・テーパーの高さは feature_height_min 〜 max
-##   - 段と段の間は min_segment_length 以上(後工程の削り窓より狭い段は直せないため)
+##   - 目標の傾きは max_target_slope を超えない(遷移長・振幅・半幅を自動で調整する)。
+##     刃に幅があるので、傾きが急だと腕に関係なく公差帯を外れてしまうため
+##   - 垂直な段は作らない
 
 var params: GameParams
 ## 実際に使っているシード。結果画面に表示する
@@ -92,30 +93,60 @@ func build_target(shape: int) -> PackedFloat32Array:
 	var n := params.sample_count
 	var out := PackedFloat32Array()
 	out.resize(n)
-	var spacing := params.bar_length / float(n)
+	var length: float = params.bar_length
+	var spacing := length / float(n)
+	var slope_cap: float = maxf(params.max_target_slope, 0.01)
 	match shape:
-		Part.Shape.STEP:
-			var levels := _make_levels(2)
-			var b := _make_boundaries(1)
-			for i in n:
-				var x := (float(i) + 0.5) * spacing
-				out[i] = levels[0] if x < b[0] else levels[1]
-		Part.Shape.DOUBLE_STEP:
-			var levels := _make_levels(3)
-			var b := _make_boundaries(2)
-			for i in n:
-				var x := (float(i) + 0.5) * spacing
-				if x < b[0]:
-					out[i] = levels[0]
-				elif x < b[1]:
-					out[i] = levels[1]
-				else:
-					out[i] = levels[2]
 		Part.Shape.TAPER:
+			# 直線。傾き = 高さ / 全長 で、既定値なら 0.06 程度
 			var levels := _make_levels(2)
 			for i in n:
 				var t := (float(i) + 0.5) / float(n)
 				out[i] = lerpf(levels[0], levels[1], t)
+		Part.Shape.SMOOTH_STEP:
+			# S 字(smoothstep)で高さが変わる。最大傾きは 1.5 × 高さ / 遷移長
+			var levels := _make_levels(2)
+			var h := absf(levels[1] - levels[0])
+			var trans := _rng.randf_range(params.smooth_step_transition_min, params.smooth_step_transition_max)
+			trans = maxf(trans, 1.5 * h / slope_cap)
+			# 両端に平らな部分を残す(端から 2 の余白)。形が読みやすく、端のサンプルが遷移にかからない
+			var margin := 2.0
+			trans = minf(trans, length - margin * 2.0)
+			var center := _rng.randf_range(margin + trans * 0.5, length - margin - trans * 0.5)
+			var start := center - trans * 0.5
+			for i in n:
+				var x := (float(i) + 0.5) * spacing
+				var u := clampf((x - start) / trans, 0.0, 1.0)
+				var s := u * u * (3.0 - 2.0 * u)
+				out[i] = lerpf(levels[0], levels[1], s)
+		Part.Shape.WAVE:
+			# 正弦波。最大傾きは 2π × 振幅 × 周期数 / 全長
+			var periods := _rng.randf_range(params.wave_periods_min, params.wave_periods_max)
+			var amp := _rng.randf_range(params.wave_amplitude_min, params.wave_amplitude_max)
+			amp = minf(amp, slope_cap * length / (TAU * periods))
+			var base := _random_level_between(params.hole_radius_min + amp, params.hole_radius_max - amp)
+			var phase := _rng.randf_range(0.0, TAU)
+			for i in n:
+				var x := (float(i) + 0.5) * spacing
+				out[i] = base + amp * sin(TAU * periods * x / length + phase)
+		Part.Shape.BULGE:
+			# 中央付近に余弦の山(膨らみ)か谷(くびれ)が 1 つ。最大傾きは π × 高さ / (2 × 半幅)
+			var h := _rng.randf_range(params.feature_height_min, params.feature_height_max)
+			var dir := 1.0 if _rng.randi_range(0, 1) == 1 else -1.0
+			var hw := _rng.randf_range(params.bulge_half_width_min, params.bulge_half_width_max)
+			hw = maxf(hw, PI * h / (2.0 * slope_cap))
+			hw = minf(hw, length * 0.5)
+			var base: float
+			if dir > 0.0:
+				base = _random_level_between(params.hole_radius_min, params.hole_radius_max - h)
+			else:
+				base = _random_level_between(params.hole_radius_min + h, params.hole_radius_max)
+			var center := _rng.randf_range(hw, length - hw) if length - hw > hw else length * 0.5
+			for i in n:
+				var x := (float(i) + 0.5) * spacing
+				var d := absf(x - center) / hw
+				var w := 0.5 * (1.0 + cos(PI * minf(d, 1.0)))
+				out[i] = base + dir * h * w
 		_:
 			out.fill(_random_level())
 	return out
@@ -123,8 +154,14 @@ func build_target(shape: int) -> PackedFloat32Array:
 
 ## 目標半径を 1 つ、範囲内から刻みに合わせて選ぶ
 func _random_level() -> float:
-	var r := _rng.randf_range(params.hole_radius_min, params.hole_radius_max)
-	return _snap(r)
+	return _snap(_rng.randf_range(params.hole_radius_min, params.hole_radius_max))
+
+
+## [lo, hi] の範囲から刻みに合わせて 1 つ選ぶ(刻みで範囲を出たら範囲に戻す)
+func _random_level_between(lo: float, hi: float) -> float:
+	if hi < lo:
+		return clampf((lo + hi) * 0.5, params.hole_radius_min, params.hole_radius_max)
+	return clampf(_snap(_rng.randf_range(lo, hi)), lo, hi)
 
 
 func _snap(r: float) -> float:
@@ -148,18 +185,3 @@ func _make_levels(count: int) -> PackedFloat32Array:
 		levels.append(next)
 		cur = next
 	return levels
-
-
-## 段の境界の x を count 個、各区間が min_segment_length 以上になるように選ぶ(昇順)
-func _make_boundaries(count: int) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
-	var min_len: float = params.min_segment_length
-	var prev := 0.0
-	for k in count:
-		# 残りの区間数 (count - k) ぶんの最小長を右端に確保する
-		var lo := prev + min_len
-		var hi := params.bar_length - min_len * float(count - k)
-		var b := _rng.randf_range(lo, maxf(lo, hi))
-		out.append(b)
-		prev = b
-	return out

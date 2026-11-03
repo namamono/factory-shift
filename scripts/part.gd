@@ -4,7 +4,8 @@ extends RefCounted
 ## サンプルを十分細かくすることで無段階の輪郭として扱う。
 ## 表示やノードに依存しない純粋なデータ。前工程・後工程・検品で共通に使う。
 ##
-## 目標の形(ゲージ)もサンプルごとに持つ(target)。円筒だけでなく段やテーパーがある。
+## 目標の形(ゲージ)もサンプルごとに持つ(target)。円筒のほかテーパー・なだらかな段・波・膨らみがある。
+## 垂直な段は無い(刃に幅があるので、段差 > 公差の段は入らない)。
 ## 検品は「ゲージ(型)に当てる」: 型に入らなければ太すぎ、型との隙間が公差を超えればガタつく。
 ##
 ## 座標: x は棒の長さ方向(0 〜 bar_length)。サンプル i の中心は index_to_x(i)。
@@ -17,8 +18,8 @@ extends RefCounted
 ## 公差クラス
 enum Tol { LOOSE = 0, MEDIUM = 1, TIGHT = 2 }
 
-## 目標の形の種類
-enum Shape { CYLINDER = 0, STEP = 1, DOUBLE_STEP = 2, TAPER = 3 }
+## 目標の形の種類(全て傾きに上限のある曲線)
+enum Shape { CYLINDER = 0, TAPER = 1, SMOOTH_STEP = 2, WAVE = 3, BULGE = 4 }
 
 ## 浮動小数の比較に使う許容誤差
 const EPS := 0.0001
@@ -206,13 +207,24 @@ func is_pass() -> bool:
 ## 形の種類の名前(翻訳キー UI_SHAPE_* に合わせた英語名)
 func shape_name() -> String:
 	match shape_kind:
-		Shape.STEP:
-			return "step"
-		Shape.DOUBLE_STEP:
-			return "double step"
 		Shape.TAPER:
 			return "taper"
+		Shape.SMOOTH_STEP:
+			return "smooth step"
+		Shape.WAVE:
+			return "wave"
+		Shape.BULGE:
+			return "bulge"
 	return "cylinder"
+
+
+## 目標の傾きの最大値(長さ 1 あたりの半径の変化の絶対値)。調整やテストの確認用
+func max_target_slope() -> float:
+	var s := sample_spacing()
+	var worst := 0.0
+	for i in range(1, target.size()):
+		worst = maxf(worst, absf(target[i] - target[i - 1]) / s)
+	return worst
 
 
 ## 複製(「やり直し」や表示用のコピーに使う)

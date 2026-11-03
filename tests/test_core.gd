@@ -25,6 +25,7 @@ func _init() -> void:
 	test_blade_width()
 	test_tool_input_cursor()
 	test_target_shapes()
+	test_shapes_are_fair()
 	test_part_with_shaped_target()
 	print("")
 	print("passed: %d  failed: %d" % [_passed, _failed])
@@ -46,6 +47,13 @@ func _params() -> GameParams:
 
 func _part(tol_class: int = 1, hole: float = 35.0) -> Part:
 	return PartScript.new(_params(), tol_class, hole)
+
+
+## 半径 base の棒に weld_at(中心, 6, 8) した後の、中心から dx の位置の理論値(サンプル中心のずれは無視)
+func _weld_value(base: float, dx: float) -> float:
+	# サンプル中心は 0.25 ずれるので、テスト側で同じずれを使う
+	var d := absf(dx + 0.25) / 6.0
+	return base + 8.0 * 0.5 * (1.0 + cos(PI * minf(d, 1.0)))
 
 
 func _all_equal(p: Part, value: float) -> bool:
@@ -260,131 +268,6 @@ func test_blade_width() -> void:
 	blade.free()
 
 
-## 配列の中の異なる値(0.01 刻みで丸めて数える)を昇順で返す
-func _distinct_levels(arr: PackedFloat32Array) -> Array:
-	var seen := {}
-	for v in arr:
-		seen[snappedf(v, 0.01)] = true
-	var keys := seen.keys()
-	keys.sort()
-	return keys
-
-
-## 配列の値が切り替わる位置(サンプル番号)を返す
-func _transitions(arr: PackedFloat32Array) -> Array:
-	var out := []
-	for i in range(1, arr.size()):
-		if not is_equal_approx(arr[i], arr[i - 1]):
-			out.append(i)
-	return out
-
-
-func test_target_shapes() -> void:
-	var params := _params()
-	var g := PartGeneratorScript.new(params, 99)
-	var spacing := params.bar_length / float(params.sample_count)
-	var hmin: float = params.feature_height_min
-	var hmax: float = params.feature_height_max
-	var min_len: float = params.min_segment_length
-
-	for trial in 30:
-		# 円筒
-		var cyl: PackedFloat32Array = g.build_target(Part.Shape.CYLINDER)
-		check(cyl.size() == params.sample_count and _distinct_levels(cyl).size() == 1, "円筒は全長で同じ目標")
-		check(cyl[0] >= params.hole_radius_min and cyl[0] <= params.hole_radius_max, "目標半径は範囲内")
-
-		# 1 段
-		var step: PackedFloat32Array = g.build_target(Part.Shape.STEP)
-		var lv := _distinct_levels(step)
-		var tr := _transitions(step)
-		check(lv.size() == 2 and tr.size() == 1, "1 段は 2 つの高さと 1 つの境界 (高さ %d, 境界 %d)" % [lv.size(), tr.size()])
-		if lv.size() == 2:
-			var h: float = lv[1] - lv[0]
-			check(h >= hmin - 0.01 and h <= hmax + 0.01, "段差の高さは %.1f〜%.1f (実際 %.2f)" % [hmin, hmax, h])
-		if tr.size() == 1:
-			var b: float = float(tr[0]) * spacing
-			check(b >= min_len - spacing and b <= params.bar_length - min_len + spacing, "段の両側は最小区間長以上 (境界 %.1f)" % b)
-
-		# 2 段
-		var dstep: PackedFloat32Array = g.build_target(Part.Shape.DOUBLE_STEP)
-		var tr2 := _transitions(dstep)
-		check(tr2.size() == 2, "2 段は 2 つの境界 (実際 %d)" % tr2.size())
-		if tr2.size() == 2:
-			var b1: float = float(tr2[0]) * spacing
-			var b2: float = float(tr2[1]) * spacing
-			check(b1 >= min_len - spacing and b2 - b1 >= min_len - spacing and params.bar_length - b2 >= min_len - spacing,
-				"2 段の各区間は最小区間長以上 (%.1f, %.1f)" % [b1, b2])
-			var d1: float = absf(dstep[tr2[0]] - dstep[tr2[0] - 1])
-			var d2: float = absf(dstep[tr2[1]] - dstep[tr2[1] - 1])
-			check(d1 >= hmin - 0.01 and d1 <= hmax + 0.01 and d2 >= hmin - 0.01 and d2 <= hmax + 0.01, "2 段の各段差は範囲内 (%.2f, %.2f)" % [d1, d2])
-		for v in dstep:
-			if v < params.hole_radius_min - 0.01 or v > params.hole_radius_max + 0.01:
-				check(false, "2 段の目標半径が範囲外 %.2f" % v)
-				break
-
-		# テーパー
-		var taper: PackedFloat32Array = g.build_target(Part.Shape.TAPER)
-		var mono := true
-		var sgn := signf(taper[taper.size() - 1] - taper[0])
-		for i in range(1, taper.size()):
-			if signf(taper[i] - taper[i - 1]) * sgn < 0.0:
-				mono = false
-		var drop := absf(taper[taper.size() - 1] - taper[0])
-		check(mono, "テーパーは単調")
-		check(drop >= hmin * 0.9 and drop <= hmax, "テーパーの高さは範囲内 (実際 %.2f)" % drop)
-
-	# 重みで形を絞れる
-	params.shape_weights = PackedInt32Array([0, 1, 0, 0])
-	var g2 := PartGeneratorScript.new(params, 5)
-	var all_step := true
-	for i in 10:
-		if g2.take_next().shape_kind != Part.Shape.STEP:
-			all_step = false
-	check(all_step, "重み [0,1,0,0] なら全て 1 段")
-	params.shape_weights = PackedInt32Array([0, 0, 0, 0])
-	var g3 := PartGeneratorScript.new(params, 5)
-	check(g3.take_next().shape_kind == Part.Shape.CYLINDER, "重みが全て 0 なら円筒")
-
-	# 同じシードなら同じ形
-	var p4 := _params()
-	var a := PartGeneratorScript.new(p4, 777)
-	var b := PartGeneratorScript.new(p4, 777)
-	var same := true
-	for i in 10:
-		var pa: Part = a.take_next()
-		var pb: Part = b.take_next()
-		if pa.shape_kind != pb.shape_kind or pa.target != pb.target:
-			same = false
-	check(same, "同じシードなら同じ形・同じ目標")
-
-
-func test_part_with_shaped_target() -> void:
-	var params := _params()
-	var n := params.sample_count
-	var target := PackedFloat32Array()
-	target.resize(n)
-	for i in n:
-		target[i] = 38.0 if i < n / 2 else 34.0  # 左半分 38、右半分 34 の段
-	var p := PartScript.new(params, 1, target)  # 中: 公差 3
-	p.shape_kind = Part.Shape.STEP
-	check(is_equal_approx(p.hole_radius, 38.0), "hole_radius は目標の最大値")
-	check(is_equal_approx(p.target_at(10.0), 38.0) and is_equal_approx(p.target_at(90.0), 34.0), "target_at は位置ごとの目標")
-	check(is_equal_approx(p.lower_limit(0), 35.0) and is_equal_approx(p.lower_limit(n - 1), 31.0), "下限は目標 - 公差")
-	p.cut_to_target()
-	check(p.is_pass(), "目標の形ちょうどなら合格")
-	# 左半分を 34 まで削ると、左は細すぎ(目標 38 - 3 = 35 を下回る)
-	p.cut_range(0.0, 50.0, 34.0)
-	check(p.sample_state(0) == -1 and p.sample_state(n - 1) == 0 and not p.is_pass(), "段の高い側だけ細すぎになる")
-	# 右半分が 36 のままだと太すぎ
-	var q := PartScript.new(params, 1, target)
-	q.cut_range(0.0, q.bar_length, 36.0)
-	check(q.sample_state(0) == 0 and q.sample_state(n - 1) == 1 and not q.is_pass(), "段の低い側だけ太すぎになる")
-	# 複製は目標と形を引き継ぐ
-	var d := p.duplicate_part()
-	check(d.target == p.target and d.shape_kind == p.shape_kind and d.radii == p.radii, "duplicate_part は目標と形を引き継ぐ")
-	check(p.shape_name() == "step", "形の名前")
-
-
 func test_tool_input_cursor() -> void:
 	var params := _params()
 	var tool := ToolInputScript.new()
@@ -424,3 +307,185 @@ func test_tool_input_cursor() -> void:
 	tool._process(1.0)
 	check(is_equal_approx(tool.cursor_x, x_before), "enabled=false にすると移動が止まる")
 	tool.free()
+
+
+## 配列の中の異なる値(0.01 刻みで丸めて数える)を昇順で返す
+func _distinct_levels(arr: PackedFloat32Array) -> Array:
+	var seen := {}
+	for v in arr:
+		seen[snappedf(v, 0.01)] = true
+	var keys := seen.keys()
+	keys.sort()
+	return keys
+
+
+func _is_monotonic(arr: PackedFloat32Array) -> bool:
+	var sgn := signf(arr[arr.size() - 1] - arr[0])
+	for i in range(1, arr.size()):
+		if signf(arr[i] - arr[i - 1]) * sgn < 0.0:
+			return false
+	return true
+
+
+func _in_range(arr: PackedFloat32Array, lo: float, hi: float) -> bool:
+	for v in arr:
+		if v < lo - 0.01 or v > hi + 0.01:
+			return false
+	return true
+
+
+func _max_slope(arr: PackedFloat32Array, spacing: float) -> float:
+	var worst := 0.0
+	for i in range(1, arr.size()):
+		worst = maxf(worst, absf(arr[i] - arr[i - 1]) / spacing)
+	return worst
+
+
+func test_target_shapes() -> void:
+	var params := _params()
+	var g := PartGeneratorScript.new(params, 99)
+	var spacing := params.bar_length / float(params.sample_count)
+	var hmin: float = params.feature_height_min
+	var hmax: float = params.feature_height_max
+	var lo: float = params.hole_radius_min
+	var hi: float = params.hole_radius_max
+	var cap: float = params.max_target_slope
+	var n := params.sample_count
+
+	for trial in 30:
+		# 円筒
+		var cyl: PackedFloat32Array = g.build_target(Part.Shape.CYLINDER)
+		check(cyl.size() == n and _distinct_levels(cyl).size() == 1, "円筒は全長で同じ目標")
+		check(_in_range(cyl, lo, hi), "円筒の目標半径は範囲内")
+
+		# テーパー
+		var taper: PackedFloat32Array = g.build_target(Part.Shape.TAPER)
+		var drop := absf(taper[n - 1] - taper[0])
+		check(_is_monotonic(taper), "テーパーは単調")
+		check(drop >= hmin * 0.9 and drop <= hmax, "テーパーの高さは範囲内 (実際 %.2f)" % drop)
+		check(_in_range(taper, lo, hi) and _max_slope(taper, spacing) <= cap + 0.01, "テーパーは範囲内で傾きも上限以下")
+
+		# なだらかな段
+		var sstep: PackedFloat32Array = g.build_target(Part.Shape.SMOOTH_STEP)
+		var h := absf(sstep[n - 1] - sstep[0])
+		check(_is_monotonic(sstep), "なだらかな段は単調")
+		check(h >= hmin - 0.01 and h <= hmax + 0.01, "なだらかな段の高さは範囲内 (実際 %.2f)" % h)
+		check(is_equal_approx(sstep[0], sstep[1]) and is_equal_approx(sstep[n - 1], sstep[n - 2]), "なだらかな段の両端は平ら")
+		check(_in_range(sstep, lo, hi) and _max_slope(sstep, spacing) <= cap + 0.01, "なだらかな段は範囲内で傾きも上限以下 (傾き %.3f)" % _max_slope(sstep, spacing))
+
+		# 波
+		var wave: PackedFloat32Array = g.build_target(Part.Shape.WAVE)
+		var lv := _distinct_levels(wave)
+		var swing: float = lv[lv.size() - 1] - lv[0]
+		check(not _is_monotonic(wave), "波は単調でない")
+		check(swing >= params.wave_amplitude_min * 2.0 * 0.9 and swing <= params.wave_amplitude_max * 2.0 + 0.01, "波の振れ幅は振幅の 2 倍 (実際 %.2f)" % swing)
+		check(_in_range(wave, lo, hi) and _max_slope(wave, spacing) <= cap + 0.01, "波は範囲内で傾きも上限以下 (傾き %.3f)" % _max_slope(wave, spacing))
+
+		# 膨らみ・くびれ
+		var bulge: PackedFloat32Array = g.build_target(Part.Shape.BULGE)
+		var blv := _distinct_levels(bulge)
+		var bh: float = blv[blv.size() - 1] - blv[0]
+		check(is_equal_approx(bulge[0], bulge[n - 1]), "膨らみの両端は同じ高さ")
+		check(bh >= hmin - 0.01 and bh <= hmax + 0.01, "膨らみの高さは範囲内 (実際 %.2f)" % bh)
+		check(_in_range(bulge, lo, hi) and _max_slope(bulge, spacing) <= cap + 0.01, "膨らみは範囲内で傾きも上限以下 (傾き %.3f)" % _max_slope(bulge, spacing))
+
+	# 重みで形を絞れる
+	params.shape_weights = PackedInt32Array([0, 0, 0, 1, 0])
+	var g2 := PartGeneratorScript.new(params, 5)
+	var all_wave := true
+	for i in 10:
+		if g2.take_next().shape_kind != Part.Shape.WAVE:
+			all_wave = false
+	check(all_wave, "重み [0,0,0,1,0] なら全て波")
+	params.shape_weights = PackedInt32Array([0, 0, 0, 0, 0])
+	var g3 := PartGeneratorScript.new(params, 5)
+	check(g3.take_next().shape_kind == Part.Shape.CYLINDER, "重みが全て 0 なら円筒")
+
+	# 同じシードなら同じ形
+	var p4 := _params()
+	var a := PartGeneratorScript.new(p4, 777)
+	var b := PartGeneratorScript.new(p4, 777)
+	var same := true
+	for i in 10:
+		var pa: Part = a.take_next()
+		var pb: Part = b.take_next()
+		if pa.shape_kind != pb.shape_kind or pa.target != pb.target:
+			same = false
+	check(same, "同じシードなら同じ形・同じ目標")
+
+
+## 刃の中心が目標の線をそのままなぞったときの仕上がりを作る(0.25 刻みの折れ線で掃引)
+func _follow_target(p: Part, blade: Blade, half_width: float) -> void:
+	blade.set_part(p)
+	blade.half_width = half_width
+	var start_x := -half_width - 1.0
+	var end_x := p.bar_length + half_width + 1.0
+	var prev := Vector2(start_x, p.target_at(0.0))
+	var x := start_x + 0.25
+	while x <= end_x:
+		var cur := Vector2(x, p.target_at(clampf(x, 0.0, p.bar_length)))
+		blade.cut_segment(prev, cur)
+		prev = cur
+		x += 0.25
+
+
+func test_shapes_are_fair() -> void:
+	# 公平性: 狭い刃(既定 1.5)で目標の線をなぞれば、最も厳しい公差でも必ず入る。
+	# 広い刃(最大 8)でなぞると「刃の半幅 × 傾き」ぶん低く仕上がり、緩い公差にしか入らない形がある
+	var params := _params()
+	var blade := BladeScript.new()
+	blade.setup(params, null, Vector2.ZERO)
+	var g := PartGeneratorScript.new(params, 2024)
+	var narrow_ok := 0
+	var wide_loose_ok := 0
+	var wide_tight_fail := 0
+	var total := 0
+	for shape in [Part.Shape.CYLINDER, Part.Shape.TAPER, Part.Shape.SMOOTH_STEP, Part.Shape.WAVE, Part.Shape.BULGE]:
+		for trial in 10:
+			var target: PackedFloat32Array = g.build_target(shape)
+			total += 1
+			var tight := PartScript.new(params, Part.Tol.TIGHT, target)
+			_follow_target(tight, blade, params.blade_half_width)
+			if tight.is_pass():
+				narrow_ok += 1
+			else:
+				check(false, "狭い刃でなぞっても厳しい公差に入らない形がある (shape %d, 傾き %.3f)" % [shape, tight.max_target_slope()])
+			var loose := PartScript.new(params, Part.Tol.LOOSE, target)
+			_follow_target(loose, blade, params.blade_half_width_max)
+			if loose.is_pass():
+				wide_loose_ok += 1
+			var tight_wide := PartScript.new(params, Part.Tol.TIGHT, target)
+			_follow_target(tight_wide, blade, params.blade_half_width_max)
+			if not tight_wide.is_pass():
+				wide_tight_fail += 1
+	check(narrow_ok == total, "狭い刃でなぞれば全ての形が厳しい公差に入る (%d/%d)" % [narrow_ok, total])
+	check(wide_loose_ok == total, "広い刃でなぞっても緩い公差には入る (%d/%d)" % [wide_loose_ok, total])
+	check(wide_tight_fail > 0, "広い刃では厳しい公差に入らない形がある(粗さの選択が意味を持つ) (%d/%d)" % [wide_tight_fail, total])
+	blade.free()
+
+
+func test_part_with_shaped_target() -> void:
+	var params := _params()
+	var n := params.sample_count
+	var target := PackedFloat32Array()
+	target.resize(n)
+	for i in n:
+		target[i] = 38.0 if i < n / 2 else 34.0  # 左半分 38、右半分 34(Part 自体は任意の形を受け付ける)
+	var p := PartScript.new(params, 1, target)  # 中: 公差 3
+	p.shape_kind = Part.Shape.SMOOTH_STEP
+	check(is_equal_approx(p.hole_radius, 38.0), "hole_radius は目標の最大値")
+	check(is_equal_approx(p.target_at(10.0), 38.0) and is_equal_approx(p.target_at(90.0), 34.0), "target_at は位置ごとの目標")
+	check(is_equal_approx(p.lower_limit(0), 35.0) and is_equal_approx(p.lower_limit(n - 1), 31.0), "下限は目標 - 公差")
+	p.cut_to_target()
+	check(p.is_pass(), "目標の形ちょうどなら合格")
+	# 左半分を 34 まで削ると、左は細すぎ(目標 38 - 3 = 35 を下回る)
+	p.cut_range(0.0, 50.0, 34.0)
+	check(p.sample_state(0) == -1 and p.sample_state(n - 1) == 0 and not p.is_pass(), "高い側だけ細すぎになる")
+	# 右半分が 36 のままだと太すぎ
+	var q := PartScript.new(params, 1, target)
+	q.cut_range(0.0, q.bar_length, 36.0)
+	check(q.sample_state(0) == 0 and q.sample_state(n - 1) == 1 and not q.is_pass(), "低い側だけ太すぎになる")
+	# 複製は目標と形を引き継ぐ
+	var d := p.duplicate_part()
+	check(d.target == p.target and d.shape_kind == p.shape_kind and d.radii == p.radii, "duplicate_part は目標と形を引き継ぐ")
+	check(p.shape_name() == "smooth step", "形の名前")
