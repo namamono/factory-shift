@@ -1,4 +1,4 @@
-# Shift Change（仮題）
+# Factory Shift / 工場勤務
 
 Game Off 2026（テーマ: SHIFT）向けの 3 分スコアアタック。
 「責任のシフト」= 前工程の手抜きが後工程に押し付けられる、を一人二役で体験する工場ゲーム。
@@ -175,7 +175,7 @@ GODOT --headless --path . --export-release Web build/web/index.html
 
 ```bash
 # Windows ビルド
-GODOT --headless --path . --export-release Windows build/windows/ShiftChange.exe
+GODOT --headless --path . --export-release Windows build/windows/FactoryShift.exe
 ```
 
 itch.io 側の設定: 「Kind of project = HTML」「This file will be played in the browser」にチェック。Web プリセットはスレッド無効なので SharedArrayBuffer の設定は不要。

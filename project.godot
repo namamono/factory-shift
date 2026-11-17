@@ -10,7 +10,10 @@ config_version=5
 
 [application]
 
-config/name="Shift Change"
+config/name="Factory Shift"
+config/name_localized={
+"ja": "工場勤務"
+}
 run/main_scene="res://scenes/sandbox.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
