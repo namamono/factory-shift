@@ -28,7 +28,7 @@ F5 でメインシーン `scenes/main.tscn` が起動する。
 - 制限時間 180 秒は両工程で共有。時間切れ、または後工程で部品が無くなるとリザルトへ進む
 - ベストスコアと言語設定は `user://save.cfg` に保存される
 - **デバッグビルド限定**: 前工程で F9 を押すと、今の素材を「雑に荒削りした」状態で完成にする。後工程の調整を早く回すためのもので、エクスポートしたリリース版では効かない
-- **日本語フォント**: Web 版は端末のフォントを使えないので、日本語を出すにはフォントの同梱が必要。`assets/fonts/main.ttf`（または `.otf` / `.woff2`）を置くと全体の既定フォントになり、Web でも言語切替ボタンが出る。置いていない間、Web 版は英語固定。IBM Plex Sans JP や Noto Sans JP（どちらも OFL）が候補
+- **フォント**: `assets/fonts/main.ttf` に IBM Plex Sans JP Regular を同梱している（全体の既定フォント。英数字も同じファイル）。Web 版は端末のフォントを使えないので、日本語表示にはこの同梱が必要。別の書体にするときはこのファイルを差し替える（`.otf` / `.woff2` も可）。起動時の言語は端末の言語に従い、タイトルのボタンで切り替えられる
 - 見た目は画面モックの配色だけ借りた仮のもの。各シーンのノード配置は自由に変えてよい（スクリプトが参照しているノード名とパスは変えない）
 
 ### 検証用サンドボックス
@@ -215,3 +215,7 @@ itch.io 側の設定: 「Kind of project = HTML」「This file will be played in
 
 ## ライセンス
 MIT（[LICENSE](LICENSE)）。著作権者名は要記入。
+
+## クレジット
+- フォント: IBM Plex Sans JP（Copyright © 2017 IBM Corp.）。SIL Open Font License 1.1 で配布。ライセンス全文は [assets/fonts/OFL.txt](assets/fonts/OFL.txt)。入手元は Google Fonts（https://github.com/google/fonts/tree/main/ofl/ibmplexsansjp）
+- エンジン: Godot Engine 4.7（MIT License）
