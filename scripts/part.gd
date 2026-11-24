@@ -203,6 +203,15 @@ func is_sample_cut(i: int) -> bool:
 	return radii[i] < initial_radius - EPS
 
 
+## 一度でも削られた長さの割合(0〜1)。前工程の進捗表示に使う
+func cut_ratio() -> float:
+	var count := 0
+	for i in radii.size():
+		if is_sample_cut(i):
+			count += 1
+	return float(count) / float(radii.size())
+
+
 ## 全長が一度は削られているか(前工程の完成ボタンの条件)
 func is_all_cut() -> bool:
 	for i in radii.size():

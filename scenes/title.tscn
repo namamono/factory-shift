@@ -1,0 +1,75 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/title.gd" id="1"]
+
+[node name="Title" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Box" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(820, 0)
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="Center/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 72
+text = "UI_TITLE"
+horizontal_alignment = 1
+
+[node name="Goal" type="Label" parent="Center/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "UI_HOWTO_GOAL"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="HowFront" type="Label" parent="Center/Box"]
+layout_mode = 2
+text = "UI_HOWTO_FRONT"
+autowrap_mode = 3
+
+[node name="HowBack" type="Label" parent="Center/Box"]
+layout_mode = 2
+text = "UI_HOWTO_BACK"
+autowrap_mode = 3
+
+[node name="SeedRow" type="HBoxContainer" parent="Center/Box"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 12
+
+[node name="SeedLabel" type="Label" parent="Center/Box/SeedRow"]
+layout_mode = 2
+text = "UI_SEED"
+
+[node name="SeedEdit" type="LineEdit" parent="Center/Box/SeedRow"]
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+placeholder_text = "UI_SEED_HINT"
+max_length = 24
+
+[node name="StartButton" type="Button" parent="Center/Box"]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "UI_START"
+
+[node name="LangButton" type="Button" parent="Center/Box"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "UI_LANG_BUTTON"

@@ -1,0 +1,70 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/result.gd" id="1"]
+
+[node name="Result" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Box" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(820, 0)
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Headline" type="Label" parent="Center/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 40
+text = "UI_RESULT"
+horizontal_alignment = 1
+
+[node name="ScoreLabel" type="Label" parent="Center/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 72
+horizontal_alignment = 1
+
+[node name="DetailLabel" type="Label" parent="Center/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+
+[node name="BestLabel" type="Label" parent="Center/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+
+[node name="SeedLabel" type="Label" parent="Center/Box"]
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Buttons" type="HBoxContainer" parent="Center/Box"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 16
+
+[node name="RetryButton" type="Button" parent="Center/Box/Buttons"]
+custom_minimum_size = Vector2(220, 64)
+layout_mode = 2
+text = "UI_RETRY"
+
+[node name="SameSeedButton" type="Button" parent="Center/Box/Buttons"]
+custom_minimum_size = Vector2(280, 64)
+layout_mode = 2
+text = "UI_RETRY_SAME_SEED"
+
+[node name="TitleButton" type="Button" parent="Center/Box/Buttons"]
+custom_minimum_size = Vector2(180, 64)
+layout_mode = 2
+text = "UI_BACK_TO_TITLE"

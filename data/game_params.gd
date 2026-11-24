@@ -21,6 +21,10 @@ extends Resource
 @export var pass_lock_sec: float = 3.0
 ## 検品で不合格を確定したときの時間ロック(秒)
 @export var fail_lock_sec: float = 5.0
+## 後工程で部品を破棄したときの時間ロック(秒)
+@export var scrap_lock_sec: float = 5.0
+## 前工程で、残り時間がこの秒数を切ったら SHIFT CHANGE ボタンを点滅させる(切り替え忘れの防止)
+@export var shift_warn_sec: float = 60.0
 
 @export_group("Part")
 ## 棒の全長(長さ単位)。刃や工具の幅、カーソル速度はこの単位で指定する
@@ -65,7 +69,7 @@ extends Resource
 ## 膨らみ・くびれの半幅の上限
 @export var bulge_half_width_max: float = 30.0
 ## 公差(緩い / 中 / 厳しい)。穴の半径からこの値だけ細くても合格
-@export var tolerances: PackedFloat32Array = PackedFloat32Array([6.0, 3.0, 1.0])
+@export var tolerances: PackedFloat32Array = PackedFloat32Array([4.0, 3.5, 3.0])
 ## 得点(緩い / 中 / 厳しい)
 @export var scores: PackedInt32Array = PackedInt32Array([100, 250, 600])
 ## 袋方式の 1 袋あたりの個数(緩い / 中 / 厳しい)

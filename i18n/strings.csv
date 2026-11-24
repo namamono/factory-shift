@@ -41,3 +41,26 @@ UI_RETRY,Retry,もう一度
 UI_RETRY_SAME_SEED,Retry (same seed),もう一度(同じシード)
 UI_BACK_TO_TITLE,Title,タイトルへ
 UI_TIME_UP,Time's up,時間切れ
+UI_SCRAP,Scrap,破棄
+UI_THIS_PART,This part,今の部品
+UI_BLADE_WIDTH,Blade width,刃の幅
+UI_CUT_PROGRESS,Cut,切削
+UI_PARTS_LEFT,Parts left,残り部品
+UI_POINTS,pts,点
+UI_PICK_HINT,Click a part to start,部品をクリックして着手
+UI_GAUGE_HINT,Drag the part here to check the fit,部品をここへドラッグして検品
+UI_GAUGE_BACK_HINT,Drag it back to the bench to keep working. No penalty.,作業台へドラッグで戻せます(ペナルティなし)
+UI_FITS,FITS,入る
+UI_NOT_FIT,DOES NOT FIT,入らない
+UI_FRONT_HINT,Hold left button: cut    Wheel: blade width,左ボタン押しっぱなし: 削る    ホイール: 刃の幅
+UI_BACK_HINT,"Left / Right: move cursor    Space: shave    Shift + Space: weld    Mouse: pick a part, drag it to the gauge, OK",左右キー: カーソル移動    Space: 削る    Shift + Space: 盛る    マウス: 部品を選ぶ、ゲージへドラッグ、OK
+UI_DONE_HINT,Cut the full length first,全長を削ってから
+UI_MODE_CUT,MODE: SHAVE,モード: 削る
+UI_MODE_WELD,MODE: WELD (Shift),モード: 盛る(Shift)
+UI_PASSED_COUNT,Passed,合格
+UI_SCRAPPED,Scrapped,破棄
+UI_STOCK_LEFT,Left in stock,在庫に残った数
+UI_LANG_BUTTON,日本語,English
+UI_HOWTO_GOAL,"Three minutes, two jobs, one worker. Rough-cut bars on the lathe, then finish them yourself. Only parts that fit their gauge score.",制限時間は 3 分、仕事は 2 つ、作業者は 1 人。旋盤で荒削りした部品を、自分で仕上げます。ゲージに入った部品だけが得点になります。
+UI_HOWTO_FRONT,"FRONT STAGE (mouse): hold the left button to cut. The blade lags behind your hand, so fast moves overshoot. The wheel changes the blade width. Cut the whole length, press Done, repeat. Press SHIFT CHANGE once to move on. You cannot come back.",前工程(マウス): 左ボタンを押している間だけ削れます。刃は手に遅れて付いてくるので、速く動かすと行き過ぎます。ホイールで刃の幅を変えられます。全長を削って「完成」を繰り返し、「シフト交代」を 1 回だけ押して次へ。戻れません。
+UI_HOWTO_BACK,"BACK STAGE (keyboard): Left / Right moves the cursor, Space shaves the high spots, Shift + Space welds metal back on. Drag the part to the gauge and press OK. Sloppy work from the front stage is now your problem.",後工程(キーボード): 左右キーでカーソル、Space で出っ張りを削り、Shift + Space で肉盛り溶接。部品をゲージへドラッグして OK。前工程の手抜きは、ここで自分に返ってきます。

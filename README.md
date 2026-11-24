@@ -14,9 +14,26 @@ Game Off 2026（テーマ: SHIFT）向けの 3 分スコアアタック。
 
 ## 現在の状態
 
-**コア（ロジック）だけ実装済み。画面・演出・音は未実装。**
+**仮の UI で、タイトル → 前工程 → 後工程 → リザルト → リトライまで通しで遊べる。音と演出は未実装。**
 
-`scenes/sandbox.tscn` を実行すると、1 本の棒を前工程操作（マウス）と後工程操作（キーボード）で加工できる検証用画面が開く。本番の画面ではなく、コア API の使い方の実例。
+F5 でメインシーン `scenes/main.tscn` が起動する。
+
+| 画面 | 操作 |
+|---|---|
+| タイトル | シードを入れて（空欄はランダム、言葉でも可）Start。言語切替ボタンで英語 / 日本語 |
+| 前工程 | 作業エリアで左ボタンを押している間だけ削れる。ホイールで刃の幅。全長を削ると Done、Pass は 3 秒ロック、SHIFT CHANGE で後工程へ（戻れない。在庫 0 のときだけ確認） |
+| 後工程 | 在庫カードをクリックで作業台へ。← → / A D でカーソル、Space / Z で削る、Shift + Space で肉盛り溶接。作業台の部品をゲージへドラッグして検品、OK で確定（不合格は 5 秒ロックして作業台へ戻る）。Scrap で破棄（5 秒ロック） |
+| リザルト | スコア、内訳、シード、ベスト。Retry / 同じシードで Retry / Title |
+
+- 制限時間 180 秒は両工程で共有。時間切れ、または後工程で部品が無くなるとリザルトへ進む
+- ベストスコアと言語設定は `user://save.cfg` に保存される
+- **デバッグビルド限定**: 前工程で F9 を押すと、今の素材を「雑に荒削りした」状態で完成にする。後工程の調整を早く回すためのもので、エクスポートしたリリース版では効かない
+- **日本語フォント**: Web 版は端末のフォントを使えないので、日本語を出すにはフォントの同梱が必要。`assets/fonts/main.ttf`（または `.otf` / `.woff2`）を置くと全体の既定フォントになり、Web でも言語切替ボタンが出る。置いていない間、Web 版は英語固定。IBM Plex Sans JP や Noto Sans JP（どちらも OFL）が候補
+- 見た目は画面モックの配色だけ借りた仮のもの。各シーンのノード配置は自由に変えてよい（スクリプトが参照しているノード名とパスは変えない）
+
+### 検証用サンドボックス
+
+`scenes/sandbox.tscn` を F6 で実行すると、1 本の棒を前工程操作（マウス）と後工程操作（キーボード）の両方で加工できる。時間や在庫が無いので、刃や工具の手触りの調整に使う。
 
 | 操作 | 効果 |
 |---|---|
@@ -42,10 +59,18 @@ scripts/part.gd        棒のモデル(無段階の輪郭)と合否判定、削�
 scripts/part_generator.gd  袋方式 + シード付き乱数
 scripts/blade.gd       前工程の刃(ばね・ダンパ慣性、刃幅つき掃引切削)
 scripts/tool_input.gd  後工程のキーボード入力(カーソル移動、工具、Shift で溶接、自前キーリピート)
-scripts/part_view.gd   輪郭 + 公差帯 + 赤青の最小描画
+scripts/part_view.gd   輪郭 + 公差帯 + 赤青の描画。刃とカーソルの重ね描きもここ
+scripts/game.gd        進行(タイトル→前工程→後工程→リザルト)、制限時間、スコア、仮テーマ
+scripts/title.gd       タイトル画面(遊び方、シード入力、言語切替)
+scripts/front_stage.gd 前工程の画面(刃、完成 / パス / SHIFT CHANGE、時間ロック)
+scripts/back_stage.gd  後工程の画面(在庫、作業台、ゲージ、OK / 破棄、時間ロック)
+scripts/result.gd      リザルト画面
+scripts/ui_text.gd     表示文字列の組み立て(翻訳キーを引く)
+scripts/save_data.gd   ベストスコアと言語設定の保存
 scripts/sandbox.gd     検証用サンドボックス
-scenes/                sandbox.tscn, part_view.tscn
-tests/test_core.gd     ヘッドレス自動テスト
+scenes/                main.tscn(メイン), title / front_stage / back_stage / result, sandbox, part_view
+tests/test_core.gd     コアロジックのヘッドレス自動テスト
+tests/test_game.gd     通しプレイのヘッドレス自動テスト(メインシーンを読み込んで一周させる)
 i18n/strings.csv       en / ja の文言(キーのみ用意)
 export_presets.cfg     Web / Windows のエクスポート設定(出力先 build/)
 docs/DESIGN.md         設計書
@@ -125,17 +150,15 @@ tool_input.enabled = false              # 検品中など入力を止める(押�
 
 ---
 
-## 残り作業（画面・演出・音）
+## 残り作業
 
-1. **Main の状態機械**: Title → Front → Back → Result。180 秒タイマーは両工程で共有
-2. **前工程画面**: 素材の流入、次素材の公差プレビュー（`peek_next`）、完成（`is_all_cut` が条件）/ パス（3 秒ロック）/ SHIFT CHANGE ボタン。残り時間が少ないときはボタンを点滅、在庫 0 なら確認ダイアログ
-3. **後工程画面**: 在庫グリッド（公差クラス・得点・赤青ミニ輪郭）、作業台（カーソル表示は sandbox.gd の `_draw` を参考に）、穴へのドラッグで検品（この間 `tool_input.enabled = false`）、OK で確定、不合格は 5 秒ロック、作業台へ戻すのはペナルティ無し。詰んだ部品を捨てる**破棄ボタン**（時間ロック付き）
-4. **時間切れ**: 入力を即時無効化し、加工中・未処理の部品は 0 点でリザルトへ
-5. **タイトル**: 操作説明 2 枚（前工程 / 後工程）、シード入力、言語切替（`TranslationServer.set_locale("ja")`）
-6. **リザルト**: スコア、シード表示、ベスト更新（`user://` に保存）、同じシードで再挑戦
-7. **音**: 旋盤回転ループ、切削、溶接、合格、不合格、残り 30 秒警告、ボタン音（投票カテゴリに Audio がある）
-8. **演出**: 棒の回転を示す縞、切削の火花（`Blade.cut`）、穴を通過するアニメ
-9. **提出**: GitHub 公開リポジトリへ push、itch.io に Web zip と Windows zip をアップロード
+進行と仮の画面は実装済み。残りは次のとおり。
+
+1. **調整**: 実際に通しで遊び、調整の順序（下記）に沿って刃の慣性 → 公差 → 後工程の速さ → 得点を決める。今の公差は 4 / 3.5 / 3 で 3 段階の差がほぼ無い
+2. **音**: 旋盤回転ループ、切削、溶接、合格、不合格、残り時間の警告、ボタン音（投票カテゴリに Audio がある）。切削は `Blade.cut`、合否は `BackStage.part_passed` / `part_failed`、破棄は `part_scrapped` のシグナルにつなぐ
+3. **見た目**: 画面モックに合わせた Theme とレイアウト、タイトルの操作説明の図解、日本語フォントの同梱
+4. **演出**: 棒の回転を示す縞、切削の火花、交代した瞬間に在庫が赤青に染まる見せ方、検品の合否の動き
+5. **提出**: LICENSE の著作権者名、GitHub 公開リポジトリへ push、itch.io に Web zip と Windows zip をアップロード（締切 2026-12-01 13:37 PST）
 
 ---
 
@@ -167,8 +190,13 @@ tool_input.enabled = false              # 検品中など入力を止める(押�
 Godot の実行ファイルを `GODOT` とする（Steam 版なら `C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe`）。
 
 ```bash
-# 自動テスト(エディタ不要)
+# コアロジックの自動テスト(エディタ不要)
 GODOT --headless --path . -s tests/test_core.gd
+```
+
+```bash
+# 通しプレイの自動テスト(タイトル → 前工程 → 後工程 → リザルト)
+GODOT --headless --path . -s tests/test_game.gd
 ```
 
 ```bash

@@ -1,26 +1,26 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene format=3 uid="uid://ckd7e6e24qov"]
 
-[ext_resource type="Script" path="res://scripts/sandbox.gd" id="1"]
-[ext_resource type="Script" path="res://scripts/part_view.gd" id="2"]
-[ext_resource type="Script" path="res://scripts/blade.gd" id="3"]
-[ext_resource type="Script" path="res://scripts/tool_input.gd" id="4"]
+[ext_resource type="Script" uid="uid://cxqbu6lbalmht" path="res://scripts/sandbox.gd" id="1"]
+[ext_resource type="Script" uid="uid://boxkyrvclteeq" path="res://scripts/part_view.gd" id="2"]
+[ext_resource type="Script" uid="uid://bptbdrhqjunas" path="res://scripts/blade.gd" id="3"]
+[ext_resource type="Script" uid="uid://c5ksxvauthy8e" path="res://scripts/tool_input.gd" id="4"]
 [ext_resource type="Resource" path="res://data/game_params.tres" id="5"]
 
-[node name="Sandbox" type="Node2D"]
+[node name="Sandbox" type="Node2D" unique_id=1710795020]
 script = ExtResource("1")
 params = ExtResource("5")
 
-[node name="PartView" type="Node2D" parent="."]
+[node name="PartView" type="Node2D" parent="." unique_id=1681215327]
 position = Vector2(640, 400)
 script = ExtResource("2")
 
-[node name="Blade" type="Node" parent="."]
+[node name="Blade" type="Node" parent="." unique_id=1687456319]
 script = ExtResource("3")
 
-[node name="ToolInput" type="Node" parent="."]
+[node name="ToolInput" type="Node" parent="." unique_id=1767357319]
 script = ExtResource("4")
 
-[node name="Info" type="Label" parent="."]
+[node name="Info" type="Label" parent="." unique_id=988187249]
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 1264.0

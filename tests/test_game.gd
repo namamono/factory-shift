@@ -1,0 +1,172 @@
+extends SceneTree
+## ゲーム進行の通しテスト。メインシーンを実際に読み込み、画面のスクリプトを直接呼んで
+## タイトル → 前工程 → 後工程 → リザルト を一周させる。エディタ不要でヘッドレス実行する:
+##   godot --headless --path . -s tests/test_game.gd
+## 1 つでも失敗すると終了コード 1 になる。
+##
+## ノードの _ready はシーンツリーが動き出してから呼ばれるので、最初のフレームで実行する。
+
+const State := preload("res://scripts/game.gd").State
+
+var _failed := 0
+var _passed := 0
+var _started := false
+
+
+func _process(_delta: float) -> bool:
+	if _started:
+		return false
+	_started = true
+	# 本物のベストスコアや言語設定を書き換えないよう、保存先を差し替える
+	SaveData.path = "user://test_save.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveData.path))
+	_run()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveData.path))
+	print("")
+	print("passed: %d  failed: %d" % [_passed, _failed])
+	quit(1 if _failed > 0 else 0)
+	return false
+
+
+func check(cond: bool, msg: String) -> void:
+	if cond:
+		_passed += 1
+	else:
+		_failed += 1
+		push_error("FAIL: " + msg)
+		print("FAIL: " + msg)
+
+
+func _run() -> void:
+	var game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	var front: FrontStage = game.front
+	var back: BackStage = game.back
+	var params: GameParams = game.params
+
+	check(game.state == State.TITLE and game.title_screen.visible and not game.hud.visible, "起動直後はタイトル")
+	check(TitleScreen.parse_seed("") == -1 and TitleScreen.parse_seed(" 42 ") == 42, "シード入力: 空欄はランダム、数字はそのまま")
+	check(TitleScreen.parse_seed("factory") == TitleScreen.parse_seed("factory") and TitleScreen.parse_seed("factory") >= 0, "シード入力: 文字列は同じ値になる")
+
+	# ---- 前工程 ----
+	game.start_game(123)
+	check(game.state == State.FRONT and front.visible and game.hud.visible, "開始すると前工程")
+	check(is_equal_approx(game.time_left, params.time_limit_sec), "残り時間は制限時間から始まる")
+	var first: Part = front.part
+	check(first != null and not front.view.show_state_colors, "素材が流れてきて、前工程は赤青を出さない")
+
+	front.press_done()
+	check(game.made == 0, "削っていない素材は完成にできない")
+	first.cut_to_target()
+	front.press_done()
+	check(game.made == 1 and game.stock.size() == 1 and game.stock[0] == first, "全長を削ると完成でき、在庫に入る")
+	check(front.part != first, "完成すると次の素材が流れてくる")
+
+	var skipped: Part = front.part
+	front.press_pass()
+	check(front.is_locked() and front.part != skipped and game.made == 1, "パスすると素材が消えて時間ロック")
+	# 2 個目は太めに残す(後工程で直す)
+	var thick: Part = front.part
+	for i in thick.sample_count():
+		thick.cut_to(i, thick.target[i] + 1.5)
+	front.press_done()
+	check(game.made == 1, "ロック中は完成を押せない")
+	front.tick(params.pass_lock_sec + 0.1)
+	check(not front.is_locked(), "ロックは時間で解ける")
+	front.press_done()
+	check(game.made == 2 and game.stock.size() == 2, "太めでも全長を削っていれば完成にできる")
+
+	game.advance_time(30.0)
+	check(is_equal_approx(game.time_left, params.time_limit_sec - 30.0), "時間が進む")
+
+	# ---- 交代 ----
+	front.request_shift_change()
+	check(game.state == State.BACK and back.visible and not front.visible, "在庫があれば確認なしで後工程へ")
+	check(back.parts_left() == 2 and back.grid.get_child_count() == 2, "在庫が一覧に並ぶ")
+	check(is_equal_approx(game.time_left, params.time_limit_sec - 30.0), "残り時間は工程をまたいで共有される")
+
+	# ---- 後工程: 1 個目はそのまま合格 ----
+	back.confirm_ok()
+	check(game.score == 0, "部品を選ぶ前の OK は何もしない")
+	back.pick_from_stock(0)
+	check(back.current == first and back.grid.get_child_count() == 1, "クリックで作業台へ。在庫から減る")
+	back.pick_from_stock(0)
+	check(back.current == first and game.stock.size() == 1, "着手中は別の部品を選べない")
+	back.send_to_gauge()
+	check(back.on_gauge, "ゲージへ置ける")
+	var before := first.radii.duplicate()
+	back.apply_tool(50.0, false)
+	check(first.radii == before, "検品中は工具が効かない")
+	back.return_to_bench()
+	check(not back.on_gauge and not back.is_locked(), "作業台へ戻せる(ペナルティなし)")
+	back.send_to_gauge()
+	back.confirm_ok()
+	check(game.score == first.score and game.passed == 1 and back.current == null, "合格で得点が入る")
+
+	# ---- 後工程: 2 個目は太いので不合格 → ロック → 直して合格 ----
+	back.pick_from_stock(0)
+	check(back.current == thick, "次の部品に着手")
+	back.send_to_gauge()
+	back.confirm_ok()
+	check(game.score == first.score and back.is_locked() and not back.on_gauge and back.current == thick,
+		"不合格を確定すると時間ロックして作業台へ戻る")
+	back.apply_tool(50.0, false)
+	check(is_equal_approx(thick.radius_at(50.0), thick.target_at(50.0) + 1.5), "ロック中は工具が効かない")
+	back.tick(params.fail_lock_sec + 0.1)
+	check(not back.is_locked(), "ロックが解ける")
+	# カーソルを動かしながら出っ張りが無くなるまで削る
+	var x := 0.0
+	while x <= thick.bar_length:
+		var guard := 0
+		while thick.max_excess(x - params.cut_half_width, x + params.cut_half_width) > 0.0001 and guard < 100:
+			back.apply_tool(x, false)
+			guard += 1
+		x += params.cursor_tap_step
+	check(thick.is_pass(), "均し削りで帯に入る")
+	back.send_to_gauge()
+	back.confirm_ok()
+	check(game.score == first.score + thick.score and game.passed == 2, "直した部品も合格")
+	check(game.state == State.RESULT and game.result_screen.visible and not game.hud.visible, "部品が無くなるとリザルトへ")
+	check(SaveData.load_best() == game.score, "ベストスコアが保存される")
+	var first_score: int = game.score
+
+	# ---- 同じシードでやり直し ----
+	game._on_retry_requested(true)
+	check(game.state == State.FRONT and game.score == 0 and game.stock.is_empty(), "やり直すと前工程から。スコアと在庫は空")
+	check(game.generator.seed_value == 123 and front.part.target == first.target, "同じシードなら同じ素材が流れてくる")
+
+	# ---- 在庫 0 で交代(確認ダイアログを通った後の処理)----
+	front.confirm_shift_change()
+	check(game.state == State.RESULT and game.score == 0, "在庫 0 で交代するとすぐリザルト")
+	check(SaveData.load_best() == first_score, "低いスコアではベストは変わらない")
+
+	# ---- 時間切れ ----
+	game.start_game(7)
+	front.part.cut_to_target()
+	front.press_done()
+	game.advance_time(params.time_limit_sec + 1.0)
+	check(game.state == State.RESULT and game.score == 0, "前工程のまま時間切れになると 0 点")
+	front.press_done()
+	check(game.made == 1, "終了後は前工程の操作が効かない")
+
+	# ---- 破棄 ----
+	game.start_game(9)
+	for k in 2:
+		front.part.cut_to_target()
+		front.press_done()
+	front.request_shift_change()
+	back.pick_from_stock(0)
+	back.scrap()
+	check(game.scrapped == 1 and back.current == null and back.is_locked() and game.state == State.BACK, "破棄すると部品が消えて時間ロック")
+	back.pick_from_stock(0)
+	check(back.current == null, "ロック中は部品を選べない")
+	back.tick(params.scrap_lock_sec + 0.1)
+	back.pick_from_stock(0)
+	check(back.current != null, "ロックが解けると選べる")
+	game.advance_time(params.time_limit_sec + 1.0)
+	check(game.state == State.RESULT and game.score == 0, "加工中に時間切れになると 0 点")
+
+	# ---- タイトルへ ----
+	game.go_to_title()
+	check(game.state == State.TITLE and game.title_screen.visible, "タイトルへ戻れる")
+	game.queue_free()
