@@ -146,18 +146,43 @@ func cut_to_target() -> void:
 		cut_to(i, target[i])
 
 
-## 後工程の削り 1 打。x ± half_width のサンプルを amount だけ一律に削る(形は平行移動する)。
+## 後工程の削り 1 打(ゲージに沿って均す)。x ± half_width の窓の中で、目標から一番はみ出している量
+## (半径 - 目標 の最大値)を amount だけ下げ、それより上にはみ出している所を全てその量に揃える。
+## 目標との「差」で均すので、波や膨らみのような曲線の目標でもゲージの形に沿って仕上がる。
+##
+## 以前の「窓の中を一律に amount 下げる」方式は形が平行移動するだけで、でこぼこや溶接の山を
+## 直せず、厳しい公差では微調整が不可能だった。この方式は何回か叩けば窓の中のはみ出しが必ず
+## 揃うので、細すぎる所さえ無ければどんな形からでも帯に入れられる(公差 >= amount のとき)。
+## 叩きすぎると帯の下に抜けて細すぎになるので、「どこで止めるか」が腕になる。
 ## 幅が狭くてサンプルに届かない場合も、最寄りの 1 サンプルは必ず削る
 func cut_at(x: float, half_width: float, amount: float) -> bool:
 	var rng := index_range(x - half_width, x + half_width)
 	if rng.y < rng.x:
 		var k := x_to_index(x)
 		rng = Vector2i(k, k)
+	# 窓の中で一番はみ出している量(負なら全体が目標より細い)
+	var worst := -INF
+	for i in range(rng.x, rng.y + 1):
+		worst = maxf(worst, radii[i] - target[i])
+	var level := worst - amount
 	var changed := false
 	for i in range(rng.x, rng.y + 1):
-		if cut_to(i, radii[i] - amount):
+		if cut_to(i, target[i] + level):
 			changed = true
 	return changed
+
+
+## [x0, x1] の範囲で、目標から一番はみ出している量(半径 - 目標 の最大値)。
+## 正なら太すぎる所がある。表示(あと何打で入るか)やテストに使う
+func max_excess(x0: float, x1: float) -> float:
+	var rng := index_range(minf(x0, x1), maxf(x0, x1))
+	if rng.y < rng.x:
+		var k := x_to_index((x0 + x1) * 0.5)
+		rng = Vector2i(k, k)
+	var worst := -INF
+	for i in range(rng.x, rng.y + 1):
+		worst = maxf(worst, radii[i] - target[i])
+	return worst
 
 
 ## 後工程の肉盛り溶接 1 打。中心で amount、|dx| = half_width で 0 になる山なりに盛る(熱の広がり)。
@@ -194,6 +219,14 @@ func sample_state(i: int) -> int:
 	if r < target[i] - tolerance - EPS:
 		return -1
 	return 0
+
+
+## 最初に見つかった細すぎるサンプルの番号。無ければ -1(溶接が要るかの判定に使う)
+func find_first_thin() -> int:
+	for i in radii.size():
+		if sample_state(i) == -1:
+			return i
+	return -1
 
 
 ## 全サンプルが公差内なら合格
