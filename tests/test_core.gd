@@ -23,6 +23,7 @@ func _init() -> void:
 	test_blade_sweep()
 	test_blade_overshoot()
 	test_blade_width()
+	test_blade_contact()
 	test_tool_input_cursor()
 	test_target_shapes()
 	test_shapes_are_fair()
@@ -337,6 +338,73 @@ func test_blade_width() -> void:
 	blade.cut_segment(Vector2(50.0, 60.0), Vector2(50.0, 45.0))
 	check(is_equal_approx(p.radius_at(46.0), 45.0) and is_equal_approx(p.radius_at(54.0), 45.0), "半幅 5 なら ±5 の範囲が削れる")
 	check(is_equal_approx(p.radius_at(44.0), 50.0) and is_equal_approx(p.radius_at(56.0), 50.0), "半幅 5 の外は削れない")
+	blade.free()
+
+
+## 刃を x0 から x1 まで sec 秒かけて高さ y でなぞる。
+## [触れていたフレーム数, 削れたフレーム数, 「触れている」が切り替わった回数, 「削れた」が切り替わった回数] を返す
+func _sweep(blade: Blade, x0: float, x1: float, y: float, sec: float) -> Array:
+	var frames := int(sec * 60.0)
+	var contact := 0
+	var removed := 0
+	var contact_flips := 0
+	var removed_flips := 0
+	var prev_contact := blade.in_contact
+	var prev_removed := blade.removed_in_last_step
+	for f in frames:
+		blade.set_target(Vector2(lerpf(x0, x1, float(f) / float(frames - 1)), y))
+		blade.step(1.0 / 60.0)
+		if blade.in_contact:
+			contact += 1
+		if blade.removed_in_last_step:
+			removed += 1
+		if blade.in_contact != prev_contact:
+			contact_flips += 1
+		if blade.removed_in_last_step != prev_removed:
+			removed_flips += 1
+		prev_contact = blade.in_contact
+		prev_removed = blade.removed_in_last_step
+	return [contact, removed, contact_flips, removed_flips]
+
+
+func test_blade_contact() -> void:
+	# 切削音は「刃が金属に触れている間」鳴らす。削れた瞬間だけで判定すると途切れ途切れになる
+	var params := _params()
+	var p := _part(0, 35.0)
+	var blade := BladeScript.new()
+	blade.setup(params, p, Vector2(5.0, 60.0))
+	blade.set_target(Vector2(5.0, 60.0))
+	blade.step(1.0 / 60.0)
+	check(not blade.in_contact, "押していなければ触れていない")
+
+	# 棒の上まで下ろしてから、左から右へ 2 秒かけてなぞる(1 回目: 素材を削る)
+	blade.set_cutting(true)
+	_sweep(blade, 5.0, 5.0, 42.0, 0.6)
+	var first := _sweep(blade, 5.0, 95.0, 42.0, 2.0)
+	# 出だしの数フレームは、下ろしたときの行き過ぎで掘った溝の上に浮いているので触れていない
+	check(first[0] >= 110, "素材を削りながらなぞる間はほぼずっと触れている (%d/120 フレーム)" % first[0])
+	check(first[2] <= 1, "なぞっている間、触れている判定は途切れない (切り替わり %d 回)" % first[2])
+
+	# 同じ深さでもう一度なぞる(2 回目)。1 回目の刃の揺れで残った凸凹だけが削れるので、
+	# 「削れた」判定は何度も切り替わるが、「触れている」判定はほぼ途切れない
+	var second := _sweep(blade, 95.0, 5.0, 42.0, 2.0)
+	print("  info: 2 回目のなぞり  触れていた %d/120  削れた %d/120  切り替わり: 触れている %d 回 / 削れた %d 回" % [
+		second[0], second[1], second[2], second[3]])
+	check(second[0] >= 110, "削れないフレームがあっても、表面をなぞっている間は触れている (%d/120 フレーム)" % second[0])
+	check(second[2] <= 2, "2 回目も触れている判定はほぼ途切れない (切り替わり %d 回)" % second[2])
+	check(second[3] > second[2], "削れた判定だけで鳴らすより途切れが少ない (削れた %d 回 > 触れている %d 回)" % [second[3], second[2]])
+
+	# 刃を持ち上げると離れる。ボタンを離しても離れる
+	_sweep(blade, 50.0, 50.0, 48.0, 1.0)
+	check(not blade.in_contact, "表面から持ち上げると触れていない")
+	var down := _sweep(blade, 50.0, 50.0, 42.0, 1.0)
+	check(down[0] > 0, "下ろすと触れる (%d フレーム)" % down[0])
+	blade.set_cutting(true)
+	_sweep(blade, 50.0, 60.0, 42.0, 0.5)
+	check(blade.in_contact, "なぞり始めるとまた触れる")
+	blade.set_cutting(false)
+	blade.step(1.0 / 60.0)
+	check(not blade.in_contact, "ボタンを離すと触れていない")
 	blade.free()
 
 

@@ -45,8 +45,13 @@ const VOLUME_DB := {
 
 ## 全体の音量(dB)
 @export_range(-40.0, 6.0) var master_db: float = 0.0
-## ループ音の強さが変わる速さ(1 秒あたり)。大きいほど鳴り始めと止まり際が鋭い
-@export var fade_speed: float = 14.0
+## ループ音が大きくなる速さ(1 秒あたり)。鳴り始めは速く
+@export var attack_speed: float = 16.0
+## ループ音が小さくなる速さ(1 秒あたり)。止まり際はゆっくり。
+## 速すぎると、強さが一瞬 0 になるたびに音が途切れて「キュッキュッ」と聞こえる
+@export var release_speed: float = 4.0
+## ループ音の高さが変わる速さ(1 秒あたり)。急に変えると鳴き声のように聞こえるので、ゆっくり追従させる
+@export var pitch_speed: float = 0.5
 
 ## 名前ごとの再生要求の回数(ファイルが無くても数える。テストと調整用)
 var request_counts := {}
@@ -54,6 +59,8 @@ var request_counts := {}
 var _players := {}
 var _loop_level := {}
 var _loop_target := {}
+var _loop_pitch := {}
+var _loop_pitch_target := {}
 
 
 func _ready() -> void:
@@ -63,6 +70,8 @@ func _ready() -> void:
 		_add_player(sound, true)
 		_loop_level[sound] = 0.0
 		_loop_target[sound] = 0.0
+		_loop_pitch[sound] = 1.0
+		_loop_pitch_target[sound] = 1.0
 
 
 ## その名前の音のファイルが置かれているか
@@ -87,9 +96,7 @@ func set_loop(sound: String, level: float, pitch: float = 1.0) -> void:
 	if not _loop_target.has(sound):
 		return
 	_loop_target[sound] = clampf(level, 0.0, 1.0)
-	var player: AudioStreamPlayer = _players.get(sound)
-	if player != null:
-		player.pitch_scale = maxf(pitch, 0.05)
+	_loop_pitch_target[sound] = maxf(pitch, 0.05)
 
 
 ## 鳴らし続ける音を全て止める(フェードして消える)
@@ -103,14 +110,22 @@ func _process(delta: float) -> void:
 		var player: AudioStreamPlayer = _players.get(sound)
 		if player == null:
 			continue
-		var level: float = move_toward(_loop_level[sound], _loop_target[sound], fade_speed * delta)
+		var current: float = _loop_level[sound]
+		var target: float = _loop_target[sound]
+		var speed := attack_speed if target > current else release_speed
+		var level: float = move_toward(current, target, speed * delta)
 		_loop_level[sound] = level
 		if level > 0.001:
+			var pitch: float = move_toward(_loop_pitch[sound], _loop_pitch_target[sound], pitch_speed * delta)
+			_loop_pitch[sound] = pitch
+			player.pitch_scale = pitch
 			player.volume_db = master_db + float(VOLUME_DB.get(sound, 0.0)) + linear_to_db(level)
 			if not player.playing:
-				player.play()
+				# 毎回同じ出だしだと鳴り始めが耳に付くので、素材の途中から始める
+				player.play(randf() * maxf(player.stream.get_length() - 0.1, 0.0))
 		elif player.playing:
 			player.stop()
+			_loop_pitch[sound] = _loop_pitch_target[sound]
 
 
 func _add_player(sound: String, looping: bool) -> void:

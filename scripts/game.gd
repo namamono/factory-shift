@@ -202,11 +202,12 @@ func _connect_sounds() -> void:
 
 
 ## 鳴らし続ける音の強さを毎フレーム決める。
-## 切削音は金属が削れている間だけ、刃が速いほど大きく高く鳴る
+## 切削音は刃が金属に触れている間ずっと鳴り、刃が速いほど、削れているほど大きくなる。
+## 高さはほとんど変えない(大きく動かすと鳴き声のように聞こえる)
 func _update_loop_sounds() -> void:
 	if state == State.FRONT:
 		var intensity := front.cut_intensity()
-		sfx.set_loop("cut_loop", intensity, 0.9 + 0.3 * intensity)
+		sfx.set_loop("cut_loop", intensity, 0.97 + 0.08 * intensity)
 		sfx.set_loop("motor_loop", 0.0 if front.is_locked() else 1.0)
 	else:
 		sfx.stop_loops()

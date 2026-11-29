@@ -30,8 +30,14 @@ var velocity := Vector2.ZERO
 var target := Vector2.ZERO
 ## 左ボタンを押している間 true。false の間は刃が退避していて削れない
 var is_cutting := false
-## 直前の step() で実際に金属が削れたか(切削音を鳴らすかどうかに使う)
+## 直前の step() で実際に金属が削れたか
 var removed_in_last_step := false
+## 刃が金属に触れているか(押していて、刃先が表面に届いている)。切削音を鳴らすかどうかに使う。
+## 「削れた瞬間」だけで判定すると、刃がばねで小刻みに上下するたびに音が途切れてしまう
+var in_contact := false
+
+## 刃先が表面からこの距離(半径の単位)以内なら「触れている」とみなす
+const CONTACT_MARGIN := 0.6
 
 
 func setup(p_params: GameParams, p_part: Part, start: Vector2) -> void:
@@ -72,6 +78,7 @@ func set_cutting(on: bool) -> void:
 ## 毎フレーム呼ぶ。慣性で追従し、is_cutting なら移動した軌跡で削る
 func step(delta: float) -> void:
 	removed_in_last_step = false
+	in_contact = false
 	if params == null:
 		return
 	# フレームが長くても安定するよう小刻みに積分する
@@ -81,6 +88,18 @@ func step(delta: float) -> void:
 		var h := minf(remaining, max_sub)
 		_integrate(h)
 		remaining -= h
+	in_contact = is_cutting and (removed_in_last_step or _is_touching())
+
+
+## 刃の幅の中に、刃先の高さまで届いている金属があるか
+func _is_touching() -> bool:
+	if part == null:
+		return false
+	var rng := part.index_range(position.x - half_width, position.x + half_width)
+	for i in range(rng.x, rng.y + 1):
+		if part.radii[i] >= position.y - CONTACT_MARGIN:
+			return true
+	return false
 
 
 func _integrate(h: float) -> void:

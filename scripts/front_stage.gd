@@ -80,12 +80,14 @@ func is_locked() -> bool:
 	return lock_left > 0.0
 
 
-## 今どれくらい強く削っているか(0〜1)。金属が削れていなければ 0。切削音の強さに使う。
-## 刃が速く動いているほど大きい
+## 今どれくらい強く削っているか(0〜1)。刃が金属に触れていなければ 0。切削音の強さに使う。
+## 触れているだけで半分ほど、刃が速く動くほど、実際に削れているほど大きい
 func cut_intensity() -> float:
-	if not active or is_locked() or not blade.removed_in_last_step:
+	if not active or is_locked() or not blade.in_contact:
 		return 0.0
-	return clampf(0.35 + blade.velocity.length() / 80.0, 0.0, 1.0)
+	var speed := clampf(blade.velocity.length() / 80.0, 0.0, 1.0)
+	var biting := 0.2 if blade.removed_in_last_step else 0.0
+	return clampf(0.45 + 0.35 * speed + biting, 0.0, 1.0)
 
 
 ## 毎フレーム Game から呼ばれる
@@ -97,6 +99,7 @@ func tick(delta: float) -> void:
 	if is_locked():
 		blade.set_cutting(false)
 		blade.removed_in_last_step = false
+		blade.in_contact = false
 	else:
 		blade.set_target(view.local_to_bar(view.get_local_mouse_position()))
 		blade.step(delta)
