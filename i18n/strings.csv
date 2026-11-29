@@ -61,6 +61,6 @@ UI_PASSED_COUNT,Passed,合格
 UI_SCRAPPED,Scrapped,破棄
 UI_STOCK_LEFT,Left in stock,在庫に残った数
 UI_LANG_BUTTON,日本語,English
-UI_HOWTO_GOAL,"Three minutes, two jobs, one worker. Rough-cut bars on the lathe, then finish them yourself. Only parts that fit their gauge score.",制限時間は 3 分、仕事は 2 つ、作業者は 1 人。旋盤で荒削りした部品を、自分で仕上げます。ゲージに入った部品だけが得点になります。
-UI_HOWTO_FRONT,"FRONT STAGE (mouse): hold the left button to cut. The blade lags behind your hand, so fast moves overshoot. The wheel changes the blade width. Cut the whole length, press Done, repeat. Press SHIFT CHANGE once to move on. You cannot come back.",前工程(マウス): 左ボタンを押している間だけ削れます。刃は手に遅れて付いてくるので、速く動かすと行き過ぎます。ホイールで刃の幅を変えられます。全長を削って「完成」を繰り返し、「シフト交代」を 1 回だけ押して次へ。戻れません。
-UI_HOWTO_BACK,"BACK STAGE (keyboard): Left / Right moves the cursor, Space shaves the high spots, Shift + Space welds metal back on. Drag the part to the gauge and press OK. Sloppy work from the front stage is now your problem.",後工程(キーボード): 左右キーでカーソル、Space で出っ張りを削り、Shift + Space で肉盛り溶接。部品をゲージへドラッグして OK。前工程の手抜きは、ここで自分に返ってきます。
+UI_HOWTO_GOAL,"Three minutes, two jobs, one worker. Rough-cut bars on the lathe, then finish them yourself. Only parts that fit their gauge score.",制限時間は 3 分、仕事は 2 つ、作業者は 1 人。\n旋盤で荒削りした部品を、自分で仕上げます。\nゲージに入った部品だけが得点になります。
+UI_HOWTO_FRONT,"FRONT STAGE (mouse): hold the left button to cut. The blade lags behind your hand, so fast moves overshoot. The wheel changes the blade width. Cut the whole length, press Done, repeat. Press SHIFT CHANGE once to move on. You cannot come back.",【前工程 / マウス】\n左ボタンを押している間だけ削れます。ホイールで刃の幅を変えられます。\n刃は手に遅れて付いてくるので、速く動かすと行き過ぎます。\n全長を削って「完成」を繰り返し、「シフト交代」を 1 回だけ押して次へ。戻れません。
+UI_HOWTO_BACK,"BACK STAGE (keyboard): Left / Right moves the cursor, Space shaves the high spots, Shift + Space welds metal back on. Drag the part to the gauge and press OK. Sloppy work from the front stage is now your problem.",【後工程 / キーボード】\n左右キーでカーソル、Space で出っ張りを削り、Shift + Space で肉盛り溶接。\n部品をゲージへドラッグして OK。前工程の手抜きは、ここで自分に返ってきます。
