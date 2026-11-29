@@ -185,7 +185,7 @@ tool_input.enabled = false              # 検品中など入力を止める(押�
 2. **音**: 再生の仕組みと仮の合成音は入っている。本番の音を探して `assets/sfx/` に同じ名前で置く（上の「効果音」の表）。優先は切削ループ、合格と不合格、溶接、SHIFT CHANGE の順。BGM は未対応
 3. **見た目**: 画面モックに合わせた Theme とレイアウト、タイトルの操作説明の図解、日本語フォントの同梱
 4. **演出**: 棒の回転を示す縞、切削の火花、交代した瞬間に在庫が赤青に染まる見せ方、検品の合否の動き
-5. **提出**: LICENSE の著作権者名、GitHub 公開リポジトリへ push、itch.io に Web zip と Windows zip をアップロード（締切 2026-12-01 13:37 PST）
+5. **提出**: GitHub 公開リポジトリへ push、itch.io に Web zip と Windows zip をアップロード（締切 2026-12-01 13:37 PST）
 
 ---
 
@@ -241,7 +241,7 @@ itch.io 側の設定: 「Kind of project = HTML」「This file will be played in
 ---
 
 ## ライセンス
-MIT（[LICENSE](LICENSE)）。著作権者名は要記入。
+MIT（[LICENSE](LICENSE)）。Copyright (c) 2026 tengan
 
 ## クレジット
 - フォント: IBM Plex Sans JP（Copyright © 2017 IBM Corp.）。SIL Open Font License 1.1 で配布。ライセンス全文は [assets/fonts/OFL.txt](assets/fonts/OFL.txt)。入手元は Google Fonts（https://github.com/google/fonts/tree/main/ofl/ibmplexsansjp）
