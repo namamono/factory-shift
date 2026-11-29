@@ -31,6 +31,30 @@ F5 でメインシーン `scenes/main.tscn` が起動する。
 - **フォント**: `assets/fonts/main.ttf` に IBM Plex Sans JP Regular を同梱している（全体の既定フォント。英数字も同じファイル）。Web 版は端末のフォントを使えないので、日本語表示にはこの同梱が必要。別の書体にするときはこのファイルを差し替える（`.otf` / `.woff2` も可）。起動時の言語は端末の言語に従い、タイトルのボタンで切り替えられる
 - 見た目は画面モックの配色だけ借りた仮のもの。各シーンのノード配置は自由に変えてよい（スクリプトが参照しているノード名とパスは変えない）
 
+### 効果音
+
+`assets/sfx/` に決まった名前でファイルを置くだけで鳴る（`.ogg` / `.wav` / `.mp3` の順で探す）。ファイルが無い音は黙って飛ばす。再生は `scripts/sfx.gd`、どの場面で鳴らすかは `scripts/game.gd` の `_connect_sounds` にまとめてある。
+
+| 名前 | 鳴る場面 |
+|---|---|
+| `cut_loop` | 前工程で刃が金属を削っている間（鳴らし続ける。刃が速いほど大きく高い） |
+| `motor_loop` | 前工程で旋盤が回っている間（鳴らし続ける） |
+| `done` / `pass` | 前工程で部品を完成させた / 素材をパスした |
+| `shift_change` | 後工程へ交代した |
+| `pick` | 後工程で在庫から部品を取った |
+| `shave` / `weld` | 後工程の削り 1 打 / 溶接 1 打 |
+| `gauge` | 部品をゲージに置いた、作業台に戻した |
+| `ok_pass` / `ok_fail` | 検品に合格 / 不合格 |
+| `scrap` | 部品を破棄した |
+| `warning` | 残り時間が 30 秒、10 秒を切った |
+| `time_up` / `result` | 時間切れ / それ以外でリザルトへ進んだ |
+| `click` | タイトルとリザルトのボタン |
+
+- **今入っている音は全て仮のもの**で、`tools/make_placeholder_sfx.py` が波形を計算して作った合成音（外部素材は不使用）。見つけた音を同じ名前で置けば差し替わる。拡張子を変えるときは、古い方のファイルを消す（`.ogg` が `.wav` より優先される）
+- 鳴らし続ける 2 つは、継ぎ目なく繰り返せる素材を置く。ループ設定はコード側で付けるので、インポート設定は触らなくてよい
+- 音量の釣り合いは `scripts/sfx.gd` の `VOLUME_DB`（音ごと）と、Main シーンの Sfx ノードの Master Db（全体）で直す
+- CC BY など表示が必要な素材を使ったら、下の「クレジット」に作者名と入手元を足す
+
 ### 検証用サンドボックス
 
 `scenes/sandbox.tscn` を F6 で実行すると、1 本の棒を前工程操作（マウス）と後工程操作（キーボード）の両方で加工できる。時間や在庫が無いので、刃や工具の手触りの調整に使う。
@@ -67,6 +91,9 @@ scripts/back_stage.gd  後工程の画面(在庫、作業台、ゲージ、OK / 
 scripts/result.gd      リザルト画面
 scripts/ui_text.gd     表示文字列の組み立て(翻訳キーを引く)
 scripts/save_data.gd   ベストスコアと言語設定の保存
+scripts/sfx.gd         効果音の再生(assets/sfx/ のファイルを名前で鳴らす)
+tools/make_placeholder_sfx.py  仮の効果音を合成するスクリプト(Python 標準ライブラリのみ)
+assets/sfx/            効果音。assets/fonts/ はフォント
 scripts/sandbox.gd     検証用サンドボックス
 scenes/                main.tscn(メイン), title / front_stage / back_stage / result, sandbox, part_view
 tests/test_core.gd     コアロジックのヘッドレス自動テスト
@@ -155,7 +182,7 @@ tool_input.enabled = false              # 検品中など入力を止める(押�
 進行と仮の画面は実装済み。残りは次のとおり。
 
 1. **調整**: 実際に通しで遊び、調整の順序（下記）に沿って刃の慣性 → 公差 → 後工程の速さ → 得点を決める。今の公差は 4 / 3.5 / 3 で 3 段階の差がほぼ無い
-2. **音**: 旋盤回転ループ、切削、溶接、合格、不合格、残り時間の警告、ボタン音（投票カテゴリに Audio がある）。切削は `Blade.cut`、合否は `BackStage.part_passed` / `part_failed`、破棄は `part_scrapped` のシグナルにつなぐ
+2. **音**: 再生の仕組みと仮の合成音は入っている。本番の音を探して `assets/sfx/` に同じ名前で置く（上の「効果音」の表）。優先は切削ループ、合格と不合格、溶接、SHIFT CHANGE の順。BGM は未対応
 3. **見た目**: 画面モックに合わせた Theme とレイアウト、タイトルの操作説明の図解、日本語フォントの同梱
 4. **演出**: 棒の回転を示す縞、切削の火花、交代した瞬間に在庫が赤青に染まる見せ方、検品の合否の動き
 5. **提出**: LICENSE の著作権者名、GitHub 公開リポジトリへ push、itch.io に Web zip と Windows zip をアップロード（締切 2026-12-01 13:37 PST）
@@ -218,4 +245,5 @@ MIT（[LICENSE](LICENSE)）。著作権者名は要記入。
 
 ## クレジット
 - フォント: IBM Plex Sans JP（Copyright © 2017 IBM Corp.）。SIL Open Font License 1.1 で配布。ライセンス全文は [assets/fonts/OFL.txt](assets/fonts/OFL.txt)。入手元は Google Fonts（https://github.com/google/fonts/tree/main/ofl/ibmplexsansjp）
+- 効果音: 現在は全て自作の合成音（`tools/make_placeholder_sfx.py` で生成）。外部の素材に差し替えたら、ここに作者名・入手元・ライセンスを書く
 - エンジン: Godot Engine 4.7（MIT License）

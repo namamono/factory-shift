@@ -30,6 +30,8 @@ var velocity := Vector2.ZERO
 var target := Vector2.ZERO
 ## 左ボタンを押している間 true。false の間は刃が退避していて削れない
 var is_cutting := false
+## 直前の step() で実際に金属が削れたか(切削音を鳴らすかどうかに使う)
+var removed_in_last_step := false
 
 
 func setup(p_params: GameParams, p_part: Part, start: Vector2) -> void:
@@ -69,6 +71,7 @@ func set_cutting(on: bool) -> void:
 
 ## 毎フレーム呼ぶ。慣性で追従し、is_cutting なら移動した軌跡で削る
 func step(delta: float) -> void:
+	removed_in_last_step = false
 	if params == null:
 		return
 	# フレームが長くても安定するよう小刻みに積分する
@@ -124,4 +127,5 @@ func cut_segment(a: Vector2, b: Vector2) -> void:
 		if part.cut_to(i, y_min):
 			changed = true
 	if changed:
+		removed_in_last_step = true
 		cut.emit(b.x, b.y)

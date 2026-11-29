@@ -11,10 +11,15 @@ const State := preload("res://scripts/game.gd").State
 var _failed := 0
 var _passed := 0
 var _started := false
+## テスト後に待つフレーム数。鳴らした音の後片付けをオーディオ側に済ませてから終了する
+var _frames_left := 30
 
 
 func _process(_delta: float) -> bool:
 	if _started:
+		_frames_left -= 1
+		if _frames_left == 0:
+			quit(1 if _failed > 0 else 0)
 		return false
 	_started = true
 	# 本物のベストスコアや言語設定を書き換えないよう、保存先を差し替える
@@ -24,7 +29,6 @@ func _process(_delta: float) -> bool:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveData.path))
 	print("")
 	print("passed: %d  failed: %d" % [_passed, _failed])
-	quit(1 if _failed > 0 else 0)
 	return false
 
 
@@ -103,6 +107,20 @@ func _run() -> void:
 	back.confirm_ok()
 	check(game.score == first.score and game.passed == 1 and back.current == null, "合格で得点が入る")
 
+	# ---- 効果音のきっかけ(ファイルの有無に関係なく、再生要求の回数で確かめる)----
+	var sfx: Sfx = game.sfx
+	var count := func(sound: String) -> int: return int(sfx.request_counts.get(sound, 0))
+	check(count.call("done") == 2 and count.call("pass") == 1 and count.call("shift_change") == 1, "前工程の音: 完成 2 回、パス 1 回、交代 1 回")
+	check(count.call("pick") == 1 and count.call("gauge") == 3 and count.call("ok_pass") == 1, "後工程の音: 着手 1 回、置き直し 3 回、合格 1 回")
+	check(count.call("shave") == 0 and count.call("ok_fail") == 0, "検品中に効かなかった工具や、起きていない不合格は鳴らない")
+	check(not sfx.play("no_such_sound"), "置いていない音は黙って飛ばす")
+	check(is_zero_approx(front.cut_intensity()), "削っていないときの切削音の強さは 0")
+	sfx.set_loop("cut_loop", 1.0, 1.1)
+	sfx._process(0.1)
+	sfx.stop_loops()
+	sfx._process(1.0)
+	check(sfx.get_node_or_null("cut_loop") == null or not (sfx.get_node("cut_loop") as AudioStreamPlayer).playing, "ループ音は強さ 0 で止まる")
+
 	# ---- 後工程: 2 個目は太いので不合格 → ロック → 直して合格 ----
 	back.pick_from_stock(0)
 	check(back.current == thick, "次の部品に着手")
@@ -163,10 +181,18 @@ func _run() -> void:
 	back.tick(params.scrap_lock_sec + 0.1)
 	back.pick_from_stock(0)
 	check(back.current != null, "ロックが解けると選べる")
+	game.advance_time(game.time_left - 29.0)
+	check(count.call("warning") == 1, "残り 30 秒を切ると警告が鳴る")
+	game.advance_time(20.0)
+	check(count.call("warning") == 2, "残り 10 秒を切るともう一度鳴る")
 	game.advance_time(params.time_limit_sec + 1.0)
 	check(game.state == State.RESULT and game.score == 0, "加工中に時間切れになると 0 点")
+	check(count.call("ok_fail") == 1 and count.call("shave") > 0 and count.call("scrap") == 1, "不合格、削り、破棄の音が鳴る")
+	check(count.call("time_up") == 2 and count.call("result") == 2 and count.call("warning") == 2,
+		"時間切れ 2 回、部品切れでの終了 2 回。一気に 0 秒まで進んだときは警告を鳴らさない")
 
 	# ---- タイトルへ ----
 	game.go_to_title()
 	check(game.state == State.TITLE and game.title_screen.visible, "タイトルへ戻れる")
-	game.queue_free()
+	root.remove_child(game)
+	game.free()

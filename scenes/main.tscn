@@ -1,6 +1,7 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/game.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/sfx.gd" id="7"]
 [ext_resource type="Resource" path="res://data/game_params.tres" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/title.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://scenes/front_stage.tscn" id="4"]
@@ -92,3 +93,6 @@ layout_mode = 1
 [node name="Result" parent="Margin/Layout/Screens" instance=ExtResource("6")]
 visible = false
 layout_mode = 1
+
+[node name="Sfx" type="Node" parent="."]
+script = ExtResource("7")

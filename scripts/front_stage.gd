@@ -11,6 +11,8 @@ extends Control
 
 ## 完成した部品。Game が在庫に入れる
 signal part_finished(part: Part)
+## 素材をパスした
+signal part_skipped
 ## 後工程へ交代する(確認済み)
 signal shift_change_confirmed
 
@@ -78,6 +80,14 @@ func is_locked() -> bool:
 	return lock_left > 0.0
 
 
+## 今どれくらい強く削っているか(0〜1)。金属が削れていなければ 0。切削音の強さに使う。
+## 刃が速く動いているほど大きい
+func cut_intensity() -> float:
+	if not active or is_locked() or not blade.removed_in_last_step:
+		return 0.0
+	return clampf(0.35 + blade.velocity.length() / 80.0, 0.0, 1.0)
+
+
 ## 毎フレーム Game から呼ばれる
 func tick(delta: float) -> void:
 	_layout_view()
@@ -86,6 +96,7 @@ func tick(delta: float) -> void:
 	lock_left = maxf(lock_left - delta, 0.0)
 	if is_locked():
 		blade.set_cutting(false)
+		blade.removed_in_last_step = false
 	else:
 		blade.set_target(view.local_to_bar(view.get_local_mouse_position()))
 		blade.step(delta)
@@ -106,6 +117,7 @@ func press_pass() -> void:
 	if not active or is_locked():
 		return
 	lock_left = params.pass_lock_sec
+	part_skipped.emit()
 	_next_part()
 
 

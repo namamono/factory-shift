@@ -13,6 +13,12 @@ extends Control
 signal part_passed(part: Part)
 signal part_failed(part: Part)
 signal part_scrapped(part: Part)
+## 在庫から部品を取って着手した
+signal part_picked(part: Part)
+## 工具を 1 打使った。weld が true なら溶接、false なら削り
+signal tool_used(weld: bool)
+## 部品を置き直した。to_gauge が true ならゲージへ、false なら作業台へ
+signal part_moved(to_gauge: bool)
 ## 在庫も作業中の部品も無くなった
 signal all_done
 
@@ -118,6 +124,7 @@ func pick_from_stock(index: int) -> void:
 	tool_input.setup(params, current.bar_length)
 	_rebuild_cards()
 	_refresh()
+	part_picked.emit(current)
 
 
 ## 工具を使う。weld が true なら肉盛り溶接、false なら削り(ゲージに沿って均す)
@@ -129,6 +136,7 @@ func apply_tool(x: float, weld: bool) -> void:
 	else:
 		current.cut_at(x, params.cut_half_width, params.cut_step)
 	bench_view.queue_redraw()
+	tool_used.emit(weld)
 
 
 ## 作業台の部品をゲージへ置く(検品モード)
@@ -138,6 +146,7 @@ func send_to_gauge() -> void:
 	on_gauge = true
 	gauge_view.set_part(current)
 	_refresh()
+	part_moved.emit(true)
 
 
 ## ゲージの部品を作業台へ戻す(ペナルティなし)
@@ -146,6 +155,7 @@ func return_to_bench() -> void:
 		return
 	on_gauge = false
 	_refresh()
+	part_moved.emit(false)
 
 
 ## 検品を確定する。合格なら得点、不合格なら時間ロックして作業台へ戻る

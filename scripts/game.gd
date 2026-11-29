@@ -24,6 +24,10 @@ const FONT_PATHS: Array[String] = [
 @onready var front: FrontStage = $Margin/Layout/Screens/FrontStage
 @onready var back: BackStage = $Margin/Layout/Screens/BackStage
 @onready var result_screen: ResultScreen = $Margin/Layout/Screens/Result
+@onready var sfx: Sfx = $Sfx
+
+## 残り時間がこの秒数を切った瞬間に警告音を鳴らす
+const WARNING_TIMES: Array[float] = [30.0, 10.0]
 
 var state: State = State.TITLE
 var generator: PartGenerator
@@ -57,6 +61,7 @@ func _ready() -> void:
 	back.all_done.connect(finish)
 	result_screen.retry_requested.connect(_on_retry_requested)
 	result_screen.title_requested.connect(go_to_title)
+	_connect_sounds()
 	_set_state(State.TITLE)
 
 
@@ -71,6 +76,7 @@ func _process(delta: float) -> void:
 			advance_time(delta)
 			if state == State.BACK:
 				back.tick(delta)
+	_update_loop_sounds()
 	_update_hud()
 
 
@@ -102,9 +108,14 @@ func start_game(p_seed: int = -1) -> void:
 func advance_time(delta: float) -> void:
 	if state != State.FRONT and state != State.BACK:
 		return
+	var before := time_left
 	time_left = maxf(time_left - delta, 0.0)
 	if time_left <= 0.0:
 		finish()
+		return
+	for threshold in WARNING_TIMES:
+		if before > threshold and time_left <= threshold:
+			sfx.play("warning")
 
 
 ## ゲームを終えてリザルトへ。時間切れのほか、後工程で部品が無くなったときにも呼ばれる。
@@ -128,6 +139,8 @@ func finish() -> void:
 		"left": left_in_stock, "seed": generator.seed_value,
 		"best": best, "new_best": new_best, "timed_out": timed_out,
 	})
+	sfx.stop_loops()
+	sfx.play("time_up" if timed_out else "result")
 	_set_state(State.RESULT)
 
 
@@ -168,6 +181,35 @@ func _on_part_scrapped(_part: Part) -> void:
 
 func _on_retry_requested(same_seed: bool) -> void:
 	start_game(generator.seed_value if same_seed and generator != null else -1)
+
+
+## 効果音のきっかけをまとめてつなぐ。音の名前と置き場所は scripts/sfx.gd を参照
+func _connect_sounds() -> void:
+	front.part_finished.connect(func(_part: Part) -> void: sfx.play("done"))
+	front.part_skipped.connect(func() -> void: sfx.play("pass"))
+	front.shift_change_confirmed.connect(func() -> void: sfx.play("shift_change"))
+	back.part_picked.connect(func(_part: Part) -> void: sfx.play("pick"))
+	# 連打したときに機械的に聞こえないよう、1 打ごとに高さを少しだけ変える(音だけの変化で、判定には影響しない)
+	back.tool_used.connect(func(weld: bool) -> void:
+		sfx.play("weld" if weld else "shave", randf_range(0.94, 1.06)))
+	back.part_moved.connect(func(_to_gauge: bool) -> void: sfx.play("gauge"))
+	back.part_passed.connect(func(_part: Part) -> void: sfx.play("ok_pass"))
+	back.part_failed.connect(func(_part: Part) -> void: sfx.play("ok_fail"))
+	back.part_scrapped.connect(func(_part: Part) -> void: sfx.play("scrap"))
+	for screen: Node in [title_screen, result_screen]:
+		for button in screen.find_children("*", "BaseButton", true, false):
+			(button as BaseButton).pressed.connect(func() -> void: sfx.play("click"))
+
+
+## 鳴らし続ける音の強さを毎フレーム決める。
+## 切削音は金属が削れている間だけ、刃が速いほど大きく高く鳴る
+func _update_loop_sounds() -> void:
+	if state == State.FRONT:
+		var intensity := front.cut_intensity()
+		sfx.set_loop("cut_loop", intensity, 0.9 + 0.3 * intensity)
+		sfx.set_loop("motor_loop", 0.0 if front.is_locked() else 1.0)
+	else:
+		sfx.stop_loops()
 
 
 func _set_state(next: State) -> void:
