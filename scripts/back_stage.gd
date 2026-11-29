@@ -50,9 +50,24 @@ var active := false
 var lock_left := 0.0
 
 var _dragging := false
+## ドラッグ中にマウスへ付いてくる、部品の半透明の写し
+var drag_view: PartView
+
+## ドラッグ中の写しの不透明度と、元の場所に残る部品の不透明度
+const DRAG_GHOST_ALPHA := 0.6
+const DRAG_SOURCE_ALPHA := 0.25
+## 落とせる場所にマウスが乗ったときの枠の明るさ
+const DROP_HIGHLIGHT := Color(1.6, 1.6, 1.3)
 
 
 func _ready() -> void:
+	drag_view = PartView.new()
+	drag_view.name = "DragView"
+	drag_view.visible = false
+	drag_view.show_outline = false
+	drag_view.modulate = Color(1, 1, 1, DRAG_GHOST_ALPHA)
+	add_child(drag_view)
+	move_child(drag_ghost, -1)  # 写しの説明文は写しより手前に描く
 	tool_input.enabled = false
 	tool_input.tool_action.connect(apply_tool)
 	bench_area.gui_input.connect(_on_bench_input)
@@ -89,6 +104,8 @@ func stop() -> void:
 		tool_input.enabled = false
 	if drag_ghost != null:
 		drag_ghost.visible = false
+	if drag_view != null:
+		drag_view.visible = false
 
 
 func is_locked() -> bool:
@@ -314,10 +331,34 @@ func _refresh() -> void:
 		(card as Button).disabled = locked or current != null
 	lock_label.text = "%s  %.1f" % [UiText.t("UI_LOCKED"), lock_left] if locked else ""
 
-	drag_ghost.visible = _dragging and current != null
-	if drag_ghost.visible:
-		drag_ghost.text = UiText.part_short(current)
-		drag_ghost.position = get_local_mouse_position() + Vector2(14, 14)
+	_refresh_drag()
+
+
+## ドラッグ中の見た目: 部品の半透明の写しがマウスに付いてきて、元の場所の部品は薄くなる。
+## 落とせる場所(作業台から掴んだならゲージ、ゲージから掴んだなら作業台)に乗ると枠が明るくなる
+func _refresh_drag() -> void:
+	var dragging := _dragging and current != null
+	var mouse := get_local_mouse_position()
+	drag_view.visible = dragging
+	drag_ghost.visible = dragging
+	bench_view.modulate.a = DRAG_SOURCE_ALPHA if dragging and not on_gauge else 1.0
+	gauge_view.modulate.a = DRAG_SOURCE_ALPHA if dragging and on_gauge else 1.0
+	gauge_area.self_modulate = Color.WHITE
+	bench_area.self_modulate = Color.WHITE
+	if not dragging:
+		return
+	if drag_view.part != current:
+		drag_view.set_part(current)
+	# 作業台の半分の大きさで描く(画面を覆いすぎないように)
+	drag_view.length_px = bench_view.length_px * 0.5
+	drag_view.px_per_unit = bench_view.px_per_unit * 0.5
+	drag_view.position = mouse
+	drag_view.queue_redraw()
+	drag_ghost.text = UiText.part_short(current)
+	drag_ghost.position = mouse + Vector2(-drag_view.length_px * 0.5, (current.initial_radius + 6.0) * drag_view.px_per_unit)
+	var drop_area := bench_area if on_gauge else gauge_area
+	if drop_area.get_global_rect().has_point(get_global_mouse_position()):
+		drop_area.self_modulate = DROP_HIGHLIGHT
 
 
 ## カーソル位置の読み出し「X 68.8   R 30.8   33.7 - 36.7   2.9 細すぎ」

@@ -181,6 +181,26 @@ func _run() -> void:
 	back.tick(params.scrap_lock_sec + 0.1)
 	back.pick_from_stock(0)
 	check(back.current != null, "ロックが解けると選べる")
+
+	# ---- ドラッグ中の見た目: 半透明の写しが出て、元の部品は薄くなる ----
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	back._on_bench_input(press)
+	back.tick(0.016)
+	check(back.drag_view.visible and back.drag_view.part == back.current, "作業台の部品を掴むと、部品の写しがマウスに付いてくる")
+	check(back.drag_view.modulate.a < 1.0 and back.bench_view.modulate.a < 0.5, "写しは半透明で、元の場所の部品は薄くなる")
+	# 写しは毎フレーム、マウスの位置に置かれる(ヘッドレス実行ではマウスを動かせないので、位置が一致することだけ確かめる)
+	check(back.drag_view.global_position.distance_to(back.get_global_mouse_position()) < 1.0,
+		"写しはマウスの位置に置かれる (マウス %s, 写し %s)" % [str(back.get_global_mouse_position()), str(back.drag_view.global_position)])
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	back._on_bench_input(release)
+	if back.on_gauge:
+		back.return_to_bench()  # マウスがたまたまゲージの上だった場合は戻しておく
+	back.tick(0.016)
+	check(not back.drag_view.visible and is_equal_approx(back.bench_view.modulate.a, 1.0), "離すと写しが消えて元の濃さに戻る")
 	game.advance_time(game.time_left - 29.0)
 	check(count.call("warning") == 1, "残り 30 秒を切ると警告が鳴る")
 	game.advance_time(20.0)
