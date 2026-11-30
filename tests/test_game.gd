@@ -52,6 +52,29 @@ func _run() -> void:
 	check(TitleScreen.parse_seed("") == -1 and TitleScreen.parse_seed(" 42 ") == 42, "シード入力: 空欄はランダム、数字はそのまま")
 	check(TitleScreen.parse_seed("factory") == TitleScreen.parse_seed("factory") and TitleScreen.parse_seed("factory") >= 0, "シード入力: 文字列は同じ値になる")
 
+	# ---- シード欄への貼り付け(Web 版でブラウザから受け取った文字列を入れる処理)----
+	var title: TitleScreen = game.title_screen
+	check(TitleScreen.clean_pasted("  683625771\r\n2 行目\n") == "683625771", "貼り付けは最初の 1 行だけ使い、前後の空白を落とす")
+	title.paste_into_seed(" 683625771\n")
+	check(title.seed_edit.text == "683625771" and TitleScreen.parse_seed(title.seed_edit.text) == 683625771,
+		"入力中でなければ、貼り付けた値がシード欄に入る: " + title.seed_edit.text)
+	title.paste_into_seed("42")
+	check(title.seed_edit.text == "42", "入力中でなければ、貼り付けで全体を置き換える")
+	title.paste_into_seed("x".repeat(100))
+	check(title.seed_edit.text.length() == title.seed_edit.max_length, "長すぎる文字列は欄の上限で切る")
+	title.seed_edit.text = "12"
+	title.seed_edit.edit()
+	title.seed_edit.caret_column = 2
+	title.paste_into_seed("34")
+	check(title.seed_edit.text == "1234", "入力中はカーソル位置に挿入する: " + title.seed_edit.text)
+	title.seed_edit.select_all()
+	title.paste_into_seed("factory")
+	check(title.seed_edit.text == "factory", "選択範囲があれば置き換える: " + title.seed_edit.text)
+	title.paste_into_seed("   \n")
+	check(title.seed_edit.text == "factory", "空の貼り付けは何もしない")
+	title.seed_edit.unedit()
+	title.seed_edit.text = ""
+
 	# ---- 前工程 ----
 	game.start_game(123)
 	check(game.state == State.FRONT and front.visible and game.hud.visible, "開始すると前工程")
