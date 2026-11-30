@@ -1,8 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://durk5546a2tet"]
 
-[ext_resource type="Script" path="res://scripts/title.gd" id="1"]
+[ext_resource type="Script" uid="uid://bigi01u7qjvgc" path="res://scripts/title.gd" id="1"]
 
-[node name="Title" type="Control"]
+[node name="Title" type="Control" unique_id=845852367]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,7 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1")
 
-[node name="Center" type="CenterContainer" parent="."]
+[node name="Center" type="CenterContainer" parent="." unique_id=1578062455]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -19,56 +19,56 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Box" type="VBoxContainer" parent="Center"]
+[node name="Box" type="VBoxContainer" parent="Center" unique_id=1023873849]
 custom_minimum_size = Vector2(820, 0)
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="TitleLabel" type="Label" parent="Center/Box"]
+[node name="TitleLabel" type="Label" parent="Center/Box" unique_id=1922475529]
 layout_mode = 2
 theme_override_font_sizes/font_size = 72
 text = "UI_TITLE"
 horizontal_alignment = 1
 
-[node name="Goal" type="Label" parent="Center/Box"]
+[node name="Goal" type="Label" parent="Center/Box" unique_id=1846883962]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "UI_HOWTO_GOAL"
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="HowFront" type="Label" parent="Center/Box"]
+[node name="HowFront" type="Label" parent="Center/Box" unique_id=713142675]
 layout_mode = 2
 text = "UI_HOWTO_FRONT"
 autowrap_mode = 3
 
-[node name="HowBack" type="Label" parent="Center/Box"]
+[node name="HowBack" type="Label" parent="Center/Box" unique_id=1730476108]
 layout_mode = 2
 text = "UI_HOWTO_BACK"
 autowrap_mode = 3
 
-[node name="SeedRow" type="HBoxContainer" parent="Center/Box"]
+[node name="SeedRow" type="HBoxContainer" parent="Center/Box" unique_id=1835460494]
 layout_mode = 2
-alignment = 1
 theme_override_constants/separation = 12
+alignment = 1
 
-[node name="SeedLabel" type="Label" parent="Center/Box/SeedRow"]
+[node name="SeedLabel" type="Label" parent="Center/Box/SeedRow" unique_id=1840240798]
 layout_mode = 2
 text = "UI_SEED"
 
-[node name="SeedEdit" type="LineEdit" parent="Center/Box/SeedRow"]
+[node name="SeedEdit" type="LineEdit" parent="Center/Box/SeedRow" unique_id=402615830]
 custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 placeholder_text = "UI_SEED_HINT"
 max_length = 24
 
-[node name="StartButton" type="Button" parent="Center/Box"]
+[node name="StartButton" type="Button" parent="Center/Box" unique_id=115180606]
 custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
 theme_override_font_sizes/font_size = 28
 text = "UI_START"
 
-[node name="LangButton" type="Button" parent="Center/Box"]
+[node name="LangButton" type="Button" parent="Center/Box" unique_id=77471287]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 4
