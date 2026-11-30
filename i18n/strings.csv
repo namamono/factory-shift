@@ -41,6 +41,8 @@ UI_RETRY,Retry,もう一度
 UI_RETRY_SAME_SEED,Retry (same seed),もう一度(同じシード)
 UI_BACK_TO_TITLE,Title,タイトルへ
 UI_TIME_UP,Time's up,時間切れ
+UI_SHARE,Share on X,X でシェア
+UI_SHARE_TEXT,"I scored %d in Factory Shift (seed %d). Can you beat it?",工場勤務 / Factory Shift で %d 点でした(シード %d)。同じシードで勝負しませんか。
 UI_SCRAP,Scrap,破棄
 UI_THIS_PART,This part,今の部品
 UI_BLADE_WIDTH,Blade width,刃の幅

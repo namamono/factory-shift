@@ -68,3 +68,12 @@ text = "UI_RETRY_SAME_SEED"
 custom_minimum_size = Vector2(180, 64)
 layout_mode = 2
 text = "UI_BACK_TO_TITLE"
+
+[node name="ShareRow" type="HBoxContainer" parent="Center/Box"]
+layout_mode = 2
+alignment = 1
+
+[node name="ShareButton" type="Button" parent="Center/Box/ShareRow"]
+custom_minimum_size = Vector2(280, 52)
+layout_mode = 2
+text = "UI_SHARE"

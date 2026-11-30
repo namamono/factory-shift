@@ -148,6 +148,24 @@ func _run() -> void:
 	check(SaveData.load_best() == game.score, "ベストスコアが保存される")
 	var first_score: int = game.score
 
+	# ---- 結果のシェア(投稿画面の URL を作るところまで。実際にブラウザは開かない)----
+	var result: ResultScreen = game.result_screen
+	var locale_before := TranslationServer.get_locale()
+	TranslationServer.set_locale("en")
+	var text_en := result.share_text()
+	check(text_en.contains("I scored %d" % first_score) and text_en.contains("seed 123"), "シェア文にスコアとシードが入る: " + text_en)
+	check(text_en.contains(ResultScreen.GAME_URL) and text_en.contains("#GameOff"), "シェア文にページの URL とタグが入る")
+	var share_url := result.share_url()
+	var query := share_url.trim_prefix(ResultScreen.SHARE_INTENT_URL)
+	check(share_url.begins_with("https://x.com/intent/post?text=") and query.uri_decode() == text_en,
+		"投稿画面の URL を復号するとシェア文に戻る")
+	check(not query.contains(" ") and not query.contains("\n") and not query.contains("#") and not query.contains("&"),
+		"URL に置けない文字は符号化されている: " + query)
+	TranslationServer.set_locale("ja")
+	check(result.share_text().contains("%d 点" % first_score) and result.share_text().contains("シード 123"), "日本語表示ならシェア文も日本語")
+	TranslationServer.set_locale(locale_before)
+	check(result.share_button.text == "UI_SHARE", "シェアボタンがリザルト画面にある")
+
 	# ---- 同じシードでやり直し ----
 	game._on_retry_requested(true)
 	check(game.state == State.FRONT and game.score == 0 and game.stock.is_empty(), "やり直すと前工程から。スコアと在庫は空")
