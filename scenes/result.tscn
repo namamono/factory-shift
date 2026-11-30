@@ -65,7 +65,7 @@ layout_mode = 2
 text = "UI_RETRY_SAME_SEED"
 
 [node name="TitleButton" type="Button" parent="Center/Box/Buttons"]
-custom_minimum_size = Vector2(180, 64)
+custom_minimum_size = Vector2(220, 64)
 layout_mode = 2
 text = "UI_BACK_TO_TITLE"
 
